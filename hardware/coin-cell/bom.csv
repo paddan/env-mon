@@ -1,7 +1,7 @@
 Reference,Quantity,Value,Manufacturer,MPN,Footprint
-"BT1",1,CR2032,Keystone,3034,Battery:BatteryHolder_Keystone_3034_1x20mm
+"BT1",1,CR2477,MPD,BU2477SM-JJ-GTR,env-mon-coin:MPD_BU2477SM-JJ-GTR
 "Q1",1,DMG2305UX,Diodes Inc.,DMG2305UX-7,Package_TO_SOT_SMD:SOT-23
-"JP1",1,Strömmätning,Würth,61300211121,Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical
+"JP1",1,Strömmätning,,,Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical_SMD_Pin1Left
 "C1",1,10u X5R,Samsung,CL10A106KP8NNNC,Capacitor_SMD:C_0603_1608Metric
 "C2,C4,C5",3,100n X7R,Yageo,CC0603KRX7R9BB104,Capacitor_SMD:C_0603_1608Metric
 "C3",1,100u X5R,Murata,GRM32ER61A107ME20L,Capacitor_SMD:C_1210_3225Metric
@@ -10,4 +10,4 @@ Reference,Quantity,Value,Manufacturer,MPN,Footprint
 "R1,R2",2,10k,Yageo,RC0603FR-0710KL,Resistor_SMD:R_0603_1608Metric
 "SW1",1,Parkoppling,Omron,B3U-1000P,Button_Switch_SMD:SW_SPST_B3U-1000P
 "Y1",1,32.768k,Abracon,ABS07-32.768KHZ-9-T,Crystal:Crystal_SMD_3215-2Pin_3.2x1.5mm
-"U1",1,BL54L15,Ezurio,453-00001R,
+"U1",1,BL54L15,Ezurio,453-00001R,env-mon-coin:BL54L15

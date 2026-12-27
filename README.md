@@ -12,7 +12,7 @@ ESP32-C6 Zigbee end-device firmware for EnvMon using a BME280 sensor.
 - `lib/battery-sensor/` battery voltage sampling helper
 - `lib/zigbee-env-monitor/` Zigbee endpoints, join flow, and reporting orchestration
 - `zigbee.csv` partition layout tuned for Zigbee storage + coredump
-- `hardware/coin-cell/` KiCad schematic and parts list for a CR2032-powered nRF54L15 board (Swedish notes). Not supported by this firmware
+- `hardware/coin-cell/` KiCad schematic, PCB layout and parts list for a CR2477-powered nRF54L15 board (Swedish notes). Not ordered or tested yet, and not supported by this firmware
 - `enclosure/` 3D-printable box for the XIAO, BME280 and an EEMB LP603449 LiPo, designed in SolidCraft: `env-mon-box.sc` (parametric design), `base.stl` and `lid.stl` (print without supports). The lid snaps on and the BME280 is fastened with an M2 wood screw. The XIAO model inside the `.sc` file comes from [seeed-xiao-esp32c6-cad](https://github.com/saudadez21/seeed-xiao-esp32c6-cad) (CC BY-SA 4.0)
 - `enclosure/*-er14505m.*` variant of the box for a non-rechargeable ER14505M (3.6 V, AA size) in a 1xAA holder with leads (Keystone 2461, 57 x 16.9 x 13.9 mm), 62.9 x 43.1 x 20.6 mm outside. For another holder, change `bat_l`, `bat_w`, `hold_h` and `hold_floor` in `env-mon-box-er14505m.sc`. **Take the battery out before connecting USB**: the XIAO charges whatever is on `BAT`, and this cell must not be charged
 

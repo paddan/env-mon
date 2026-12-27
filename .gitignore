@@ -15,3 +15,4 @@ __pycache__/
 *.kicad_prl
 fp-info-cache
 *-backups/
+hardware/coin-cell/fab/
