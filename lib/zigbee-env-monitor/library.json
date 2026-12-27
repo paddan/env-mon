@@ -10,7 +10,7 @@
       "name": "battery-sensor"
     },
     {
-      "name": "bme280-sensor"
+      "name": "report-policy"
     }
   ]
 }

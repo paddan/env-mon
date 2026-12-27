@@ -1,0 +1,5 @@
+{
+  "name": "bme280-compensation",
+  "version": "0.1.0",
+  "build": { "includeDir": "include" }
+}

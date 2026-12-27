@@ -1,0 +1,1337 @@
+{
+ "commands": [
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "bat_l",
+    "expression": "50 mm",
+    "comment": "battery length, measured"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "bat_w",
+    "expression": "35 mm",
+    "comment": "battery width, measured"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "bat_h",
+    "expression": "6 mm",
+    "comment": "battery thickness, measured"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "xiao_w",
+    "expression": "17.8 mm",
+    "comment": "XIAO PCB along X"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "xiao_l",
+    "expression": "21 mm",
+    "comment": "XIAO PCB along Y, USB-C end towards +Y"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "xiao_t",
+    "expression": "1 mm",
+    "comment": "XIAO PCB thickness"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "usb_ext",
+    "expression": "1.2 mm",
+    "comment": "how far USB-C sticks out past the PCB edge"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "usb_h",
+    "expression": "3.2 mm",
+    "comment": "USB-C receptacle height above the PCB"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "bme_bay",
+    "expression": "16 mm",
+    "comment": "inner length of the BME280 chamber"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "wall",
+    "expression": "2 mm",
+    "comment": "side wall thickness, 1.6 or more"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "floor_t",
+    "expression": "3 mm",
+    "comment": "back thickness, holds the keyholes, 2.5 or more"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "lid_t",
+    "expression": "1.6 mm",
+    "comment": "lid plate thickness"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "inner_h",
+    "expression": "9 mm",
+    "comment": "inside depth, bat_h + 2.5 or more"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "r_out",
+    "expression": "3 mm",
+    "comment": "outer corner radius, less than 2*wall + 1"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "edge_ch",
+    "expression": "0.5 mm",
+    "comment": "chamfer on the edges that lie on the print bed"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "bat_gap",
+    "expression": "1 mm",
+    "comment": "space around the battery across Y"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "bat_slack",
+    "expression": "2 mm",
+    "comment": "extra length for the battery's protection board and lead"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "div_t",
+    "expression": "1.6 mm",
+    "comment": "divider between BME chamber and battery"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "rib_t",
+    "expression": "1.2 mm",
+    "comment": "battery stop rib"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "rib_h",
+    "expression": "3 mm",
+    "comment": "battery stop rib height"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "xiao_up",
+    "expression": "1.5 mm",
+    "comment": "XIAO rails: room for wires on the underside pads"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "rail_w",
+    "expression": "1.5 mm",
+    "comment": "XIAO rail width"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "clr",
+    "expression": "0.2 mm",
+    "comment": "gap between lid lip and walls"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "lip_h",
+    "expression": "2 mm",
+    "comment": "lid lip depth into the base"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "lip_t",
+    "expression": "1.2 mm",
+    "comment": "lid lip thickness"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "snap_r",
+    "expression": "0.45 mm",
+    "comment": "snap ridge radius on the lip"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "groove_r",
+    "expression": "0.5 mm",
+    "comment": "snap groove radius in the walls"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "snap_len",
+    "expression": "15 mm",
+    "comment": "length of each snap ridge"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "usb_w",
+    "expression": "11 mm",
+    "comment": "USB-C opening width"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "usb_oh",
+    "expression": "5 mm",
+    "comment": "USB-C opening height"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "vent_w",
+    "expression": "1.6 mm",
+    "comment": "vent slot width"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "vent_h",
+    "expression": "5 mm",
+    "comment": "side vent slot height"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "vent_p",
+    "expression": "3.2 mm",
+    "comment": "vent pitch"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "vent_n",
+    "expression": "4",
+    "comment": "side and lid vents per row, whole number 1-4",
+    "unit": ""
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "end_n",
+    "expression": "9",
+    "comment": "end wall vents, whole number 2-9",
+    "unit": ""
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "btn_d",
+    "expression": "4 mm",
+    "comment": "button hole, for a 6x6 mm switch with a 7-8 mm tall body"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "sw",
+    "expression": "6.4 mm",
+    "comment": "button socket inside size"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "sock_h",
+    "expression": "3 mm",
+    "comment": "button socket depth"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "key_d",
+    "expression": "8.5 mm",
+    "comment": "keyhole entry, screw head 8 mm or less"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "key_slot",
+    "expression": "4.2 mm",
+    "comment": "keyhole slot, screw shank 4 mm or less"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "key_len",
+    "expression": "10 mm",
+    "comment": "keyhole slot length"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "key_lip",
+    "expression": "1.2 mm",
+    "comment": "material under the screw head"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "key_sp",
+    "expression": "24 mm",
+    "comment": "distance between the two keyholes"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "inner_w",
+    "expression": "bat_w + 2*bat_gap",
+    "comment": "derived"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "bat_bay",
+    "expression": "bat_l + bat_slack",
+    "comment": "derived"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "xiao_bay",
+    "expression": "xiao_w + 4 mm",
+    "comment": "derived"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "inner_l",
+    "expression": "bme_bay + div_t + bat_bay + rib_t + xiao_bay",
+    "comment": "derived"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "L",
+    "expression": "inner_l + 2*wall",
+    "comment": "derived: outer length"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "W",
+    "expression": "inner_w + 2*wall",
+    "comment": "derived: outer width"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "Hb",
+    "expression": "floor_t + inner_h",
+    "comment": "derived: base height"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "x_div",
+    "expression": "wall + bme_bay",
+    "comment": "derived"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "x_rib",
+    "expression": "x_div + div_t + bat_bay",
+    "comment": "derived"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "x_pcb",
+    "expression": "x_rib + rib_t + 2 mm",
+    "comment": "derived: XIAO PCB start"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "y_pcb",
+    "expression": "W - wall - usb_ext - xiao_l",
+    "comment": "derived: XIAO PCB start"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "pcb_top",
+    "expression": "floor_t + xiao_up + xiao_t",
+    "comment": "derived"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "snap_z",
+    "expression": "Hb - 1 mm",
+    "comment": "derived: snap ridge height"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "key_x",
+    "expression": "x_div + div_t + 0.6*bat_bay",
+    "comment": "derived"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "btn_x",
+    "expression": "wall + bme_bay/2",
+    "comment": "derived"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "btn_y",
+    "expression": "W - wall - 8 mm",
+    "comment": "derived"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "name": "Base block",
+    "corner": [
+     0,
+     0,
+     0
+    ],
+    "length": "L",
+    "width": "W",
+    "height": "Hb",
+    "operation": "new",
+    "body_name": "Base"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "name": "Lid plate",
+    "corner": [
+     0,
+     0,
+     "Hb"
+    ],
+    "length": "L",
+    "width": "W",
+    "height": "lid_t",
+    "operation": "new",
+    "body_name": "Lid"
+   }
+  },
+  {
+   "command": "solid.fillet",
+   "params": {
+    "name": "Corners",
+    "edges": [
+     [
+      0,
+      0,
+      6.0
+     ],
+     [
+      0,
+      41,
+      6.0
+     ],
+     [
+      96.6,
+      0,
+      6.0
+     ],
+     [
+      96.6,
+      41,
+      6.0
+     ],
+     [
+      0,
+      0,
+      12.8
+     ],
+     [
+      0,
+      41,
+      12.8
+     ],
+     [
+      96.6,
+      0,
+      12.8
+     ],
+     [
+      96.6,
+      41,
+      12.8
+     ]
+    ],
+    "radius": "r_out"
+   }
+  },
+  {
+   "command": "solid.chamfer",
+   "params": {
+    "name": "Base bed edge",
+    "edges": [
+     [
+      48.3,
+      0,
+      0
+     ]
+    ],
+    "distance": "edge_ch",
+    "body": "Base"
+   }
+  },
+  {
+   "command": "solid.chamfer",
+   "params": {
+    "name": "Lid bed edge",
+    "edges": [
+     [
+      48.3,
+      0,
+      13.6
+     ]
+    ],
+    "distance": "edge_ch",
+    "body": "Lid"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "name": "Cavity",
+    "corner": [
+     "wall",
+     "wall",
+     "floor_t"
+    ],
+    "length": "inner_l",
+    "width": "inner_w",
+    "height": "Hb",
+    "operation": "cut",
+    "targets": [
+     "Base"
+    ]
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "name": "Divider",
+    "corner": [
+     "x_div",
+     "wall",
+     "floor_t"
+    ],
+    "length": "div_t",
+    "width": "inner_w",
+    "height": "inner_h - lip_h",
+    "operation": "join",
+    "targets": [
+     "Base"
+    ]
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "name": "Battery stop",
+    "corner": [
+     "x_rib",
+     "wall",
+     "floor_t"
+    ],
+    "length": "rib_t",
+    "width": "inner_w",
+    "height": "rib_h",
+    "operation": "join",
+    "targets": [
+     "Base"
+    ]
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "name": "XIAO rail",
+    "corner": [
+     "x_pcb",
+     "y_pcb",
+     "floor_t"
+    ],
+    "length": "rail_w",
+    "width": "xiao_l",
+    "height": "xiao_up",
+    "operation": "join",
+    "targets": [
+     "Base"
+    ]
+   }
+  },
+  {
+   "command": "solid.pattern.rectangular",
+   "params": {
+    "name": "XIAO rails",
+    "features": [
+     "XIAO rail"
+    ],
+    "dir1": [
+     1,
+     0,
+     0
+    ],
+    "count1": 2,
+    "spacing1": "xiao_w - rail_w"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "name": "Wire notch",
+    "corner": [
+     "x_div - 0.5 mm",
+     "wall + 2 mm",
+     "Hb - lip_h - 3 mm"
+    ],
+    "length": "div_t + 1 mm",
+    "width": "6 mm",
+    "height": "3.5 mm",
+    "operation": "cut",
+    "targets": [
+     "Base"
+    ]
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "name": "USB-C opening",
+    "corner": [
+     "x_pcb + xiao_w/2 - usb_w/2",
+     "W - wall - 1 mm",
+     "pcb_top + usb_h/2 - usb_oh/2"
+    ],
+    "length": "usb_w",
+    "width": "wall + 2 mm",
+    "height": "usb_oh",
+    "operation": "cut",
+    "targets": [
+     "Base"
+    ]
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "name": "Side vent",
+    "corner": [
+     "wall + 2 mm",
+     "-1 mm",
+     "floor_t + 2 mm"
+    ],
+    "length": "vent_w",
+    "width": "W + 2 mm",
+    "height": "vent_h",
+    "operation": "cut",
+    "targets": [
+     "Base"
+    ]
+   }
+  },
+  {
+   "command": "solid.pattern.rectangular",
+   "params": {
+    "name": "Side vents",
+    "features": [
+     "Side vent"
+    ],
+    "dir1": [
+     1,
+     0,
+     0
+    ],
+    "count1": "vent_n",
+    "spacing1": "vent_p"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "name": "End vent",
+    "corner": [
+     "-1 mm",
+     "wall + 3 mm",
+     "floor_t + 2 mm"
+    ],
+    "length": "wall + 2 mm",
+    "width": "vent_w",
+    "height": "vent_h",
+    "operation": "cut",
+    "targets": [
+     "Base"
+    ]
+   }
+  },
+  {
+   "command": "solid.pattern.rectangular",
+   "params": {
+    "name": "End vents",
+    "features": [
+     "End vent"
+    ],
+    "dir1": [
+     0,
+     1,
+     0
+    ],
+    "count1": "end_n",
+    "spacing1": "(inner_w - 6 mm - vent_w)/(end_n - 1)"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "name": "Keyhole entry",
+    "base": [
+     "key_x",
+     "W/2 - key_sp/2",
+     "-1 mm"
+    ],
+    "radius": "key_d/2",
+    "height": "floor_t + 2 mm",
+    "axis": "Z",
+    "operation": "cut",
+    "targets": [
+     "Base"
+    ]
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "name": "Keyhole slot",
+    "corner": [
+     "key_x",
+     "W/2 - key_sp/2 - key_slot/2",
+     "-1 mm"
+    ],
+    "length": "key_len",
+    "width": "key_slot",
+    "height": "floor_t + 2 mm",
+    "operation": "cut",
+    "targets": [
+     "Base"
+    ]
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "name": "Keyhole head",
+    "corner": [
+     "key_x",
+     "W/2 - key_sp/2 - key_d/2",
+     "key_lip"
+    ],
+    "length": "key_len",
+    "width": "key_d",
+    "height": "floor_t",
+    "operation": "cut",
+    "targets": [
+     "Base"
+    ]
+   }
+  },
+  {
+   "command": "solid.pattern.rectangular",
+   "params": {
+    "name": "Keyholes",
+    "features": [
+     "Keyhole entry",
+     "Keyhole slot",
+     "Keyhole head"
+    ],
+    "dir1": [
+     0,
+     1,
+     0
+    ],
+    "count1": 2,
+    "spacing1": "key_sp"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "name": "Snap groove",
+    "base": [
+     "wall",
+     "wall",
+     "snap_z"
+    ],
+    "radius": "groove_r",
+    "height": "inner_l",
+    "axis": "X",
+    "operation": "cut",
+    "targets": [
+     "Base"
+    ]
+   }
+  },
+  {
+   "command": "solid.pattern.rectangular",
+   "params": {
+    "name": "Snap grooves",
+    "features": [
+     "Snap groove"
+    ],
+    "dir1": [
+     0,
+     1,
+     0
+    ],
+    "count1": 2,
+    "spacing1": "inner_w"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "name": "Lip",
+    "corner": [
+     "wall + clr",
+     "wall + clr",
+     "Hb - lip_h"
+    ],
+    "length": "inner_l - 2*clr",
+    "width": "inner_w - 2*clr",
+    "height": "lip_h",
+    "operation": "join",
+    "targets": [
+     "Lid"
+    ]
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "name": "Lip hollow",
+    "corner": [
+     "wall + clr + lip_t",
+     "wall + clr + lip_t",
+     "Hb - lip_h - 1 mm"
+    ],
+    "length": "inner_l - 2*clr - 2*lip_t",
+    "width": "inner_w - 2*clr - 2*lip_t",
+    "height": "lip_h + 1 mm",
+    "operation": "cut",
+    "targets": [
+     "Lid"
+    ]
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "name": "Snap ridge",
+    "base": [
+     "wall + 10 mm",
+     "wall + clr",
+     "snap_z"
+    ],
+    "radius": "snap_r",
+    "height": "snap_len",
+    "axis": "X",
+    "operation": "join",
+    "targets": [
+     "Lid"
+    ]
+   }
+  },
+  {
+   "command": "solid.pattern.rectangular",
+   "params": {
+    "name": "Snap ridges",
+    "features": [
+     "Snap ridge"
+    ],
+    "dir1": [
+     1,
+     0,
+     0
+    ],
+    "count1": 2,
+    "spacing1": "inner_l - 20 mm - snap_len",
+    "dir2": [
+     0,
+     1,
+     0
+    ],
+    "count2": 2,
+    "spacing2": "inner_w - 2*clr"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "name": "Lid divider",
+    "corner": [
+     "x_div",
+     "wall + clr + lip_t",
+     "Hb - lip_h + 0.2 mm"
+    ],
+    "length": "div_t",
+    "width": "inner_w - 2*clr - 2*lip_t",
+    "height": "lip_h - 0.2 mm",
+    "operation": "join",
+    "targets": [
+     "Lid"
+    ]
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "name": "Button socket",
+    "corner": [
+     "btn_x - sw/2 - 1 mm",
+     "btn_y - sw/2 - 1 mm",
+     "Hb - sock_h"
+    ],
+    "length": "sw + 2 mm",
+    "width": "sw + 2 mm",
+    "height": "sock_h",
+    "operation": "join",
+    "targets": [
+     "Lid"
+    ]
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "name": "USB hold-down",
+    "corner": [
+     "x_pcb + xiao_w/2 - 3 mm",
+     "W - wall - usb_ext - 7 mm",
+     "pcb_top + usb_h + 0.1 mm"
+    ],
+    "length": "6 mm",
+    "width": "7 mm - clr",
+    "height": "Hb - pcb_top - usb_h - 0.1 mm",
+    "operation": "join",
+    "targets": [
+     "Lid"
+    ]
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "name": "Socket hole",
+    "corner": [
+     "btn_x - sw/2",
+     "btn_y - sw/2",
+     "Hb - sock_h - 1 mm"
+    ],
+    "length": "sw",
+    "width": "sw",
+    "height": "sock_h + 1 mm",
+    "operation": "cut",
+    "targets": [
+     "Lid"
+    ]
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "name": "Button hole",
+    "base": [
+     "btn_x",
+     "btn_y",
+     "Hb - 1 mm"
+    ],
+    "radius": "btn_d/2",
+    "height": "lid_t + 2 mm",
+    "axis": "Z",
+    "operation": "cut",
+    "targets": [
+     "Lid"
+    ]
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "name": "Lid vent",
+    "corner": [
+     "wall + 3 mm",
+     "wall + 3 mm",
+     "Hb - 1 mm"
+    ],
+    "length": "vent_w",
+    "width": "14 mm",
+    "height": "lid_t + 2 mm",
+    "operation": "cut",
+    "targets": [
+     "Lid"
+    ]
+   }
+  },
+  {
+   "command": "solid.pattern.rectangular",
+   "params": {
+    "name": "Lid vents",
+    "features": [
+     "Lid vent"
+    ],
+    "dir1": [
+     1,
+     0,
+     0
+    ],
+    "count1": "vent_n",
+    "spacing1": "vent_p"
+   }
+  },
+  {
+   "command": "timeline.group",
+   "params": {
+    "name": "Shell",
+    "features": [
+     "Base block",
+     "Lid plate",
+     "Corners",
+     "Base bed edge",
+     "Lid bed edge",
+     "Cavity"
+    ]
+   }
+  },
+  {
+   "command": "timeline.group",
+   "params": {
+    "name": "Base interior",
+    "features": [
+     "Divider",
+     "Battery stop",
+     "XIAO rail",
+     "XIAO rails",
+     "Wire notch"
+    ]
+   }
+  },
+  {
+   "command": "timeline.group",
+   "params": {
+    "name": "Openings",
+    "features": [
+     "USB-C opening",
+     "Side vent",
+     "Side vents",
+     "End vent",
+     "End vents"
+    ]
+   }
+  },
+  {
+   "command": "timeline.group",
+   "params": {
+    "name": "Wall mount",
+    "features": [
+     "Keyhole entry",
+     "Keyhole slot",
+     "Keyhole head",
+     "Keyholes"
+    ]
+   }
+  },
+  {
+   "command": "timeline.group",
+   "params": {
+    "name": "Lip and snap fit",
+    "features": [
+     "Snap groove",
+     "Snap grooves",
+     "Lip",
+     "Lip hollow",
+     "Snap ridge",
+     "Snap ridges"
+    ]
+   }
+  },
+  {
+   "command": "timeline.group",
+   "params": {
+    "name": "Lid",
+    "features": [
+     "Lid divider",
+     "Button socket",
+     "USB hold-down",
+     "Socket hole",
+     "Button hole",
+     "Lid vent",
+     "Lid vents"
+    ]
+   }
+  },
+  {
+   "command": "body.print_face",
+   "params": {
+    "body": "Base",
+    "point": [
+     7,
+     20.5,
+     0
+    ]
+   }
+  },
+  {
+   "command": "body.print_face",
+   "params": {
+    "body": "Lid",
+    "point": [
+     48.3,
+     20.5,
+     13.6
+    ]
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Base"
+    ],
+    "color": "#3a3f47"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Lid"
+    ],
+    "color": "#e6e6e6"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "name": "Dummy battery",
+    "corner": [
+     "x_div + div_t + 1 mm",
+     "wall + bat_gap",
+     "floor_t"
+    ],
+    "length": "bat_l",
+    "width": "bat_w",
+    "height": "bat_h",
+    "operation": "new",
+    "body_name": "Battery"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "name": "Dummy PCB",
+    "corner": [
+     "x_pcb",
+     "y_pcb",
+     "floor_t + xiao_up"
+    ],
+    "length": "xiao_w",
+    "width": "xiao_l",
+    "height": "xiao_t",
+    "operation": "new",
+    "body_name": "XIAO"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "name": "Dummy USB",
+    "corner": [
+     79.2,
+     "W - wall - 7.5 mm",
+     "pcb_top"
+    ],
+    "length": "9 mm",
+    "width": "7.5 mm",
+    "height": "usb_h",
+    "operation": "new",
+    "body_name": "USB"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "name": "Dummy shield",
+    "corner": [
+     "x_pcb + 1 mm",
+     "y_pcb + 1 mm",
+     "pcb_top"
+    ],
+    "length": "xiao_w - 2 mm",
+    "width": "12 mm",
+    "height": "2.4 mm",
+    "operation": "new",
+    "body_name": "Shield"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "name": "Dummy BME",
+    "corner": [
+     "wall + 1.5 mm",
+     "wall + 1 mm",
+     "floor_t"
+    ],
+    "length": "11.8 mm",
+    "width": "14.5 mm",
+    "height": "2.6 mm",
+    "operation": "new",
+    "body_name": "BME280"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "name": "Dummy switch",
+    "corner": [
+     "btn_x - 3 mm",
+     "btn_y - 3 mm",
+     "Hb - 3.5 mm"
+    ],
+    "length": "6 mm",
+    "width": "6 mm",
+    "height": "3.5 mm",
+    "operation": "new",
+    "body_name": "Switch"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "name": "Dummy actuator",
+    "base": [
+     "btn_x",
+     "btn_y",
+     "Hb - 0.1 mm"
+    ],
+    "diameter": "3.5 mm",
+    "height": "lid_t + 1 mm",
+    "operation": "new",
+    "body_name": "Actuator"
+   }
+  },
+  {
+   "command": "inspect.interference",
+   "params": {
+    "exclude_pairs": [
+     [
+      "Base",
+      "Lid",
+      "snap ridges in grooves"
+     ],
+     [
+      "Switch",
+      "Actuator",
+      "same part"
+     ]
+    ]
+   }
+  }
+ ]
+}
