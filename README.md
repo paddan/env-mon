@@ -66,14 +66,15 @@ Pins are named as printed on the XIAO board.
 
 | XIAO marking | GPIO | Connect to | Build flag |
 | --- | --- | --- | --- |
-| `D4` | GPIO22 | BME280 `SDA` | `MONITOR_BME280_SDA_PIN=D4` |
-| `D5` | GPIO23 | BME280 `SCL` | `MONITOR_BME280_SCL_PIN=D5` |
+| `D10` | GPIO18 | BME280 `SDA` | `MONITOR_BME280_SDA_PIN=D10` |
+| `D9` | GPIO20 | BME280 `SCL` | `MONITOR_BME280_SCL_PIN=D9` |
 | `3V3` | - | BME280 `VCC` / `VIN` | - |
 | `GND` | - | BME280 `GND`, button, divider bottom | - |
 | `D0` (also `A0`) | GPIO0 | Battery divider midpoint | `MONITOR_BATTERY_PIN=A0` |
 | `D2` | GPIO2 | Button, other side to `GND` | `MONITOR_RESET_PIN=GPIO_NUM_2` |
 | `BAT+` / `BAT-` pads (underside) | - | Battery | - |
 
+- Keep every wire away from the ceramic antenna at the end opposite the USB connector. `D9` and `D10` are next to `3V3` and `GND`, on the side facing the BME280 in the enclosure, so no sensor wire has to cross the board.
 - Battery divider: `BAT+` -> 200k -> `D0` -> 200k -> `GND` (ratio 2:1, `MONITOR_BATTERY_DIVIDER_RATIO=2.0f`). 1M/1M with 100 nF from `D0` to `GND` draws less; see [Hardware](#hardware).
   Without the divider, battery reads stay near 0 V.
 - The button is active-low with the internal pull-up, so no external resistor is needed.
