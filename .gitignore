@@ -12,3 +12,6 @@ __pycache__/
 *.pyc
 *.sc.bak
 .~*.sc.lock
+*.kicad_prl
+fp-info-cache
+*-backups/

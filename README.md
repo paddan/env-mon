@@ -12,6 +12,7 @@ ESP32-C6 Zigbee end-device firmware for EnvMon using a BME280 sensor.
 - `lib/battery-sensor/` battery voltage sampling helper
 - `lib/zigbee-env-monitor/` Zigbee endpoints, join flow, and reporting orchestration
 - `zigbee.csv` partition layout tuned for Zigbee storage + coredump
+- `hardware/coin-cell/` KiCad schematic and parts list for a CR2032-powered nRF54L15 board (Swedish notes). Not supported by this firmware
 - `enclosure/` 3D-printable box for the XIAO, BME280 and an EEMB LP603449 LiPo, designed in SolidCraft: `env-mon-box.sc` (parametric design), `base.stl` and `lid.stl` (print without supports). The lid snaps on and the BME280 is fastened with an M2 wood screw. The XIAO model inside the `.sc` file comes from [seeed-xiao-esp32c6-cad](https://github.com/saudadez21/seeed-xiao-esp32c6-cad) (CC BY-SA 4.0)
 
 Builds in this repo are done with PlatformIO (`platformio.ini`). The platform version is pinned: Arduino core 4.x replaced the `esp_zb_*` API that the firmware uses. The pinned version needs PlatformIO running on Python 3.10-3.14. Homebrew's `platformio` runs on Python 3.15 and fails, so install PlatformIO with `uv`, which must be installed first:

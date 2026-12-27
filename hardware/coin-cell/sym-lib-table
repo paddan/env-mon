@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "env-mon-coin")(type "KiCad")(uri "${KIPRJMOD}/env-mon-coin.kicad_sym")(options "")(descr ""))
+)

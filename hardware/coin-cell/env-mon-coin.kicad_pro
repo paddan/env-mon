@@ -1,0 +1,17 @@
+{
+  "meta": {
+    "filename": "env-mon-coin.kicad_pro",
+    "version": 1
+  },
+  "schematic": {
+    "legacy_lib_dir": "",
+    "legacy_lib_list": []
+  },
+  "sheets": [
+    [
+      "c9a184fc-ae99-57d9-8683-0019accff196",
+      "Root"
+    ]
+  ],
+  "text_variables": {}
+}
