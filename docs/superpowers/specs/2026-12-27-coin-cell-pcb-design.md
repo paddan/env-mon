@@ -50,7 +50,7 @@ Koordinaterna räknas från hörnet vid antennkanten. X går längs kortsidan oc
 - Jordplan på baksidan och jordfyllning på framsidan, sammanbundna med vior. Jordvior tätt intill U1:s jordkontakter.
 - Ingen oskyddad koppar under U1 utöver lödytorna.
 - Ledare minst 0,2 mm, matning minst 0,5 mm där det får plats. Isolationsavstånd minst 0,2 mm.
-- Hållarens pluskontakt löper under plastkanten. Under den är baksidan fri från jordkoppar, ledare och vior, så att den inte kan kortslutas genom lödmasken.
+- Hållarens pluskontakt löper under plastkanten. Under den är baksidan fri från jordkoppar, ledare och vior, så att den inte kan kortslutas genom lödmasken. Jordkopparn hålls också 0,5 mm från den positiva lödytan.
 - Q1, JP1 och övriga kopplingar följer schemat.
 
 ## Ändringar i schemat (revision 0.2)
@@ -83,7 +83,7 @@ Koordinaterna räknas från hörnet vid antennkanten. X går längs kortsidan oc
 - **Matningen får variera högst 10 mV** för att inte störa radion enligt databladet. En CR2477 med C3 kan ge större dipp under sändning. Mät detta på DK:n med batteri och samma kondensatorer.
 - **C3 kan läcka** flera µA av en budget på 5–6 µA. Mät den innan kortet beställs.
 
-- **Hållarens polaritet anges olika i MPD:s två ritningar.** Måttbladet är det som stämmer med cellens konstruktion, eftersom sidokontakten bara kan nå cellens pluspol. Mät polariteten på första kortet innan Q1 får spänning.
+- **Hållarens polaritet anges olika i MPD:s två ritningar.** Måttbladet är det som stämmer med cellens konstruktion, eftersom sidokontakten bara kan nå cellens pluspol. Mät polariteten med en cell i en lös hållare före beställning.
 
 ## Lämnas till genomförandet
 

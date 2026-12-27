@@ -131,7 +131,7 @@
 	(fp_text user "-" (at -17.5 -6.2 0) (layer "F.SilkS") (uuid "18681511-3a25-5650-b92c-3bc4ceadd71f") (effects (font (size 2 2) (thickness 0.3))))
 	(fp_text user "-" (at -17.5 -6.2 0) (layer "F.Fab") (uuid "57fca9f6-ec86-5430-ab63-c02270a290c6") (effects (font (size 2 2) (thickness 0.3))))
 	(fp_text user "${REFERENCE}" (at 0 0 0) (layer "F.Fab") (uuid "64d0336f-af55-5086-aaa8-960038d4a94c") (effects (font (size 1 1) (thickness 0.15))))
-	(pad "1" smd rect (at 19.05 0) (size 5.08 5.08) (layers "F.Cu" "F.Mask" "F.Paste") (uuid "bc8d534a-3067-50b2-9ee7-a2fd101e42ae"))
+	(pad "1" smd rect (at 19.05 0) (size 5.08 5.08) (layers "F.Cu" "F.Mask" "F.Paste") (clearance 0.5) (uuid "bc8d534a-3067-50b2-9ee7-a2fd101e42ae"))
 	(pad "2" smd rect (at -19.05 0) (size 5.08 5.08) (layers "F.Cu" "F.Mask" "F.Paste") (uuid "560d7eaf-2667-55bb-913c-9945786dd841"))
 	(zone (net 0) (net_name "") (layer "F.Cu") (uuid "e741ddcf-7240-577a-b2ba-c09483935f09") (name "Pluskontakt") (hatch edge 0.5)
 		(connect_pads (clearance 0)) (min_thickness 0.25) (filled_areas_thickness no)

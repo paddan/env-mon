@@ -4,7 +4,7 @@ Schema och kortlayout för en Zigbee-sensor som matas direkt från en CR2477. M�
 
 **Status: revision 0.2, inte beställd eller provad.** Gå igenom [Före beställning](#före-beställning) först. Firmware för nRF54L15 finns inte än. Firmwaren i det här repot är skriven för ESP32-C6 och går inte att köra på kortet.
 
-- `env-mon-coin.kicad_pro` öppnar projektet i KiCad 8 eller senare
+- `env-mon-coin.kicad_pro` öppnar projektet i KiCad 10 eller senare
 - `env-mon-coin.kicad_pcb` är layouten, 45 × 64 mm
 - `env-mon-coin.pdf` är schemat för läsning
 - `bom.csv` är komponentlistan
@@ -39,7 +39,14 @@ BME280 har I²C-adress `0x76`. Testpunkterna TP1–TP4 är VDD, GND, SDA och SCL
 
 J1 har samma pinordning som "Debug out" (P19) på nRF54L15-DK. Kabeln får vara högst 10 cm.
 
-**Låt aldrig batteriet och en debugger mata kortet samtidigt.** Q1 leder åt båda hållen när kortet har spänning, så en debugger som matar kortet laddar batteriet, som inte får laddas. Öppna JP1 eller ta ur batteriet först.
+Kortet måste ha egen matning, 1,8–3,6 V. DK:n använder stift 1 på P19 som spänningsreferens och matar inte kortet därifrån, [enligt en ingenjör på Nordic](https://devzone.nordicsemi.com/f/nordic-q-a/119704/how-to-use-nrf54l15dk-to-programming-the-external-nrf54l15-customer-board/551226). [Nordics guide](https://docs.nordicsemi.com/bundle/ug_nrf54l15_dk/page/UG/nRF54L15_DK/program_debug/debug_out_ext_board.html) är mindre tydlig. Mät därför stift 1 på P19 mot jord innan du ansluter kabeln första gången.
+
+| Stift 1 på P19 | Gör så här |
+| --- | --- |
+| Ingen spänning | Programmera med batteriet i och bygeln på JP1 |
+| Spänning | Ta av bygeln på JP1 innan du ansluter kabeln |
+
+**Mata aldrig kortet från två håll samtidigt.** Q1 leder åt båda hållen när kortet har spänning, så extern matning laddar batteriet, som inte får laddas. Ta av bygeln på JP1 eller ta ur batteriet innan du matar kortet via TP1 och TP2 eller via J1.
 
 Mät strömmen genom att ersätta bygeln på JP1 med en amperemeter, till exempel en Nordic PPK2.
 
@@ -62,7 +69,7 @@ kicad-cli pcb drc --schematic-parity --severity-all --refill-zones --save-board 
 Tillverkningsfilerna hamnar i `fab/`, som git ignorerar. Skapa om dem efter varje ändring av layouten:
 
 ```bash
-mkdir -p fab && rm -f fab/*
+rm -rf fab && mkdir fab
 ```
 
 ```bash
@@ -78,12 +85,16 @@ kicad-cli pcb export drill -o fab/ --format excellon env-mon-coin.kicad_pcb
 ```
 
 ```bash
-kicad-cli pcb export pdf --mode-single --scale 1 -o fab/env-mon-coin-1-1.pdf --layers F.Cu,F.Mask,F.Silkscreen,F.Courtyard,Edge.Cuts env-mon-coin.kicad_pcb
+kicad-cli pcb export pdf --mode-single --scale 1 -o fab/env-mon-coin-framsida-1-1.pdf --layers F.Cu,F.Mask,F.Silkscreen,F.Courtyard,Edge.Cuts env-mon-coin.kicad_pcb
+```
+
+```bash
+kicad-cli pcb export pdf --mode-single --scale 1 --mirror -o fab/env-mon-coin-baksida-1-1.pdf --layers B.Cu,B.Mask,B.Silkscreen,B.Courtyard,Edge.Cuts env-mon-coin.kicad_pcb
 ```
 
 ## Före beställning
 
-- [ ] Skriv ut `fab/env-mon-coin-1-1.pdf` i skala 100 %, mät konturen till 45 × 64 mm och lägg de riktiga delarna på utskriften.
+- [ ] Skriv ut båda PDF-filerna i `fab/` i skala 100 % och mät konturen till 45 × 64 mm. Lägg de riktiga delarna på utskrifterna, med batterihållaren på baksidan.
 - [ ] **Kontrollera batterihållarens polaritet.** Lägg en cell i en lös hållare och mät. Den korta kontakten ska vara plus och den långa fjädern i botten minus. MPD:s två ritningar anger olika, och kortet följer [måttbladet](https://www.batteryholders.com/uploads/parts/BU2477SM-JJ-GTR/datasheets/BU2477SM-JJ-GTR-datasheet.pdf).
 - [ ] Välj en ytmonterad stiftlist till JP1 som passar fotavtrycket: 1×2, 2,54 mm, stift 1 åt vänster.
 - [ ] Mät läckströmmen i C3 vid 3 V. Databladsvärden för stora keramiska kondensatorer är ofta garantigränser på flera µA, och hela budgeten är 5–6 µA.
@@ -104,13 +115,13 @@ kicad-cli pcb export pdf --mode-single --scale 1 -o fab/env-mon-coin-1-1.pdf --l
 
 ## Lödning
 
-1. Löd U1 inom 72 timmar efter att fuktpåsen öppnats. Torka den annars i 48 timmar vid 125 °C.
+1. Löd U1 inom 72 timmar efter att fuktpåsen öppnats. Torka den annars i 48 timmar vid 125 °C, utanför plastbandet som den levereras i.
 2. Stryk lödpasta genom stencilen på framsidan. Använd flussmedel som inte behöver tvättas bort.
-3. Placera alla delar på framsidan. Kontakt 1 är märkt på U1, U2 och J1.
+3. Placera alla delar på framsidan. Vänd U1 med antennen ut mot kortkanten. Kontakt 1 är märkt på U2 och J1.
 4. Värm till 130–180 °C i 60–120 sekunder och sedan till 225–250 °C i 30–50 sekunder. Gå aldrig över 250 °C.
 5. Tvätta inte kortet, eftersom BME280 kan skadas.
 6. Mät med multimeter att VDD (TP1) och GND (TP2) inte är kortslutna.
-7. Löd BT1 på baksidan med kolv. Hållarens plus ska ligga vid `+` på kortet.
+7. Löd BT1 på baksidan med kolv. Hållaren passar åt båda hållen: den korta kontakten ska ligga vid `+` och den långa fjädern vid `-`.
 8. Lämna JP1 öppen, sätt i cellen med pluspolen utåt och mät cirka 3 V mellan stift 1 på JP1 och TP2. Sätt bygeln först då.
 
 Räckvidden måste provas på det färdiga kortet. Modulens antenn är avstämd för ett kort på 113 × 63,5 mm.

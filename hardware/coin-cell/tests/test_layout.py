@@ -96,6 +96,13 @@ class LayoutTest(unittest.TestCase):
         x1, x2 = sorted((22.5 + side * 9.05, 22.5 + side * 16.15))
         self.assertEqual(set(self.copper_in(rectangle(x1, 44.55, x2, 50.45), pcbnew.B_Cu)) - {"/VBAT_CELL"}, set())
 
+    def test_battery_pad_clearance(self):
+        """Pluspolen löds för hand och har ingen säkring, så jordkopparn hålls 0,5 mm bort."""
+        area = pcbnew.SHAPE_POLY_SET()
+        self.pad("BT1", "1").TransformShapeToPolygon(
+            area, pcbnew.B_Cu, pcbnew.FromMM(0.49), pcbnew.FromMM(0.005), pcbnew.ERROR_INSIDE)
+        self.assertEqual(set(self.copper_in(area, pcbnew.B_Cu)) - {"/VBAT_CELL"}, set())
+
     def test_antenna_keepout(self):
         for name, layer in COPPER.items():
             self.assertEqual(self.copper_in(rectangle(0, 0, 25.95, 4.95), layer), [], name)
