@@ -1,8 +1,8 @@
-# Kretskort för CR2032-sensorn: genomförandeplan
+# Kretskort för knappcellssensorn: genomförandeplan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Mål:** en färdig KiCad-layout med tillverkningsfiler för ett handlött SMD-kort med BL54L15, BME280 och CR2032.
+**Mål:** en färdig KiCad-layout med tillverkningsfiler för ett handlött SMD-kort med BL54L15, BME280 och CR2477.
 
 **Upplägg:** schemat uppdateras först, sedan fotavtrycket för U1 och sist layouten. Första versionen av layouten skapas med ett engångsskript i KiCads Python. Skriptet sparas inte i repot, därefter är `.kicad_pcb` originalet. Måttkraven kontrolleras med tester mot de sparade filerna.
 
@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Kort: 40 × 60 mm, två lager, FR4 1,6 mm, ENIG. Bara SMD-komponenter.
+- Kort: 45 × 64 mm, två lager, FR4 1,6 mm, ENIG. Bara SMD-komponenter.
 - Bara BT1 på baksidan, allt annat på framsidan.
 - Ledare minst 0,2 mm, matning 0,5 mm där det får plats, isolation minst 0,2 mm.
 - Minst 1 mm mellan komponenter, utom avkopplingskondensatorerna.
@@ -30,10 +30,10 @@
 ## Review Focus
 
 1. **U1 spegelvänd eller felroterad:** kontakt 1 ska ligga till höger och kontakt 39 till vänster, sett framifrån med antennen uppåt. Test i uppgift 3.
-2. **Batteriet felvänt efter spegling till baksidan:** sidoytorna ska vara `VBAT_CELL` och mittytan `GND`. Test i uppgift 3.
-3. **Batteriets pluskant kortsluts mot jord:** ingen koppar i ringen runt minusytan. Test i uppgift 3.
+2. **Batteriet felvänt efter spegling till baksidan:** yta 1 ska vara `VBAT_CELL` och yta 2 `GND`, med `+` och `−` tryckt intill rätt yta. Test i uppgift 3.
+3. **Hållarens pluskontakt kortsluts mot jord:** ingen koppar på baksidan under kontakten. Test i uppgift 3.
 4. **Koppar under antennen efter att zonerna fyllts:** området ska vara tomt på båda lagren. Test i uppgift 3.
-5. **Lödpasta på batteriets kontaktyta:** ytan ska vara fri från pasta. Test i uppgift 3.
+5. **Delar som krockar med hållaren eller skruvarna:** skyddsytorna får inte överlappa. Kontrolleras av DRC i uppgift 3.
 
 ## Filer
 
@@ -41,6 +41,7 @@
 | --- | --- |
 | `env-mon-coin.kicad_sch`, `.kicad_sym` | Schema 0.2 med testpunkter och fotavtryck |
 | `env-mon-coin.pretty/BL54L15.kicad_mod` | Fotavtryck för U1 |
+| `env-mon-coin.pretty/MPD_BU2477SM-JJ-GTR.kicad_mod` | Fotavtryck för BT1 |
 | `fp-lib-table` | Pekar ut `env-mon-coin.pretty` via `${KIPRJMOD}` |
 | `env-mon-coin.kicad_pro` | Designregler och nätklasser |
 | `env-mon-coin.kicad_pcb` | Layouten |
@@ -112,6 +113,18 @@ self.assertPad("39", 1.80, -4.497)
 - [ ] **Steg 5: Rendera fotavtrycket** med `kicad-cli fp export svg` och jämför med figur 11.
 - [ ] **Steg 6: Commit:** `Add BL54L15 footprint`
 
+### Task 2b: Byte till CR2477
+
+**Filer:** ändra schema, `bom.csv`, PDF och `tests/test_schematic.py`. Skapa `env-mon-coin.pretty/MPD_BU2477SM-JJ-GTR.kicad_mod` och utöka `tests/test_footprint.py`.
+
+**Ger:** fotavtrycket `MPD_BU2477SM-JJ-GTR` med origo i cellens mitt, yta 1 (plus) vid X = 19,05 och yta 2 (minus) vid X = −19,05.
+
+- [ ] **Steg 1: Skriv testerna.** BT1 har fotavtrycket `env-mon-coin:MPD_BU2477SM-JJ-GTR`. Ytorna är 5,08 × 5,08 mm. En förbudsyta på samma sida som hållaren täcker X 9,0–16,2 och Y −3,0–3,0 och förbjuder ledare, vior och kopparfyllning.
+- [ ] **Steg 2: Kör testerna.** Väntat: fel.
+- [ ] **Steg 3: Skapa fotavtrycket och uppdatera schemat:** värde, tillverkare, artikelnummer, rubrik och anteckningar.
+- [ ] **Steg 4: Kör testerna och ERC.** Väntat: godkänt och 0 regelbrott.
+- [ ] **Steg 5: Commit:** `Switch the coin cell board to CR2477`
+
 ### Task 3: Layout
 
 **Filer:** skapa `env-mon-coin.kicad_pcb` och `tests/test_layout.py`. Ändra `env-mon-coin.kicad_pro`.
@@ -122,22 +135,21 @@ Fasta placeringar. Övriga delar följer områdena i designens tabell.
 
 | Del | X, Y | Läge |
 | --- | --- | --- |
-| U1 | 20, 7 | Roterad 90°, antennen mot Y = 0 |
-| BT1 | 20, 47 | Baksidan, öppningen där cellen skjuts in mot Y = 60 |
-| U2 | 20, 56 | Framsidan |
-| Monteringshål | 4, 56 och 36, 56 | `MountingHole:MountingHole_2.2mm_M2` |
+| U1 | 22,5, 7 | Roterad 90°, antennen mot Y = 0 |
+| BT1 | 22,5, 47,5 | Baksidan, lödytorna åt sidorna |
+| U2 | 22,5, 60 | Framsidan |
+| Monteringshål | 4, 60 och 41, 60 | `MountingHole:MountingHole_2.2mm_M2` |
 
 - [ ] **Steg 1: Skriv testerna** mot den sparade filen, med koordinater relativt kortets hörn:
 
 ```python
-def test_outline(self):            # 40 x 60 mm, tolerans 0.01
+def test_outline(self):            # 45 x 64 mm, tolerans 0.01
 def test_sides(self):              # BT1 på B.Cu, alla andra fotavtryck på F.Cu
-def test_u1_orientation(self):     # kontakt 1 vid (24.497, 2.20), kontakt 39 vid (15.503, 5.20)
+def test_u1_orientation(self):     # kontakt 1 vid (26.997, 2.20), kontakt 39 vid (18.003, 5.20)
 def test_battery_polarity(self):   # BT1 yta "1" = /VBAT_CELL, yta "2" = GND
-def test_battery_ring(self):       # B.Cu: ingen koppar 8.9-10.5 mm från (20, 47) utom BT1:s ytor "1"
-def test_antenna_keepout(self):    # F.Cu och B.Cu: inga ledare, vior eller fyllda zoner i X 0-23.5, Y 0-5
-def test_battery_distance(self):   # avstånd från Y = 5 till cellens kant (radie 10) minst 30 mm
-def test_battery_has_no_paste(self):  # BT1 yta "2" saknar B.Paste
+def test_battery_contact_clearance(self):  # B.Cu: bara /VBAT_CELL under pluskontakten
+def test_antenna_keepout(self):    # F.Cu och B.Cu: inga ledare, vior eller fyllda zoner i X 0-26, Y 0-5
+def test_battery_distance(self):   # avstånd från Y = 5 till cellens kant (radie 12.25) minst 30 mm
 def test_u2_net_map(self):         # U2: 1, 5, 7 = GND; 2, 6, 8 = VDD; 3 = /SDA; 4 = /SCL
 def test_j1_net_map(self):         # J1: 1 = VDD; 2 = /SWDIO; 4 = /SWDCLK; 10 = /nRESET; 3, 5, 9 = GND
 def test_power_track_width(self):  # VDD, VBAT, VBAT_CELL: 0.5 mm, utom högst 3 mm intill U1 och U2
@@ -146,10 +158,10 @@ def test_power_track_width(self):  # VDD, VBAT, VBAT_CELL: 0.5 mm, utom högst 3
 - [ ] **Steg 2: Kör testerna.** Väntat: fel, layouten saknas.
 - [ ] **Steg 3: Sätt designreglerna** i `.kicad_pro`: isolation 0,2 mm, ledare minst 0,2 mm, kopparavstånd till kortkant 0,3 mm, via 0,6 mm med hål 0,3 mm. Nätklassen `Default` har 0,25 mm ledare. Klassen `Power` har 0,5 mm och gäller `VDD`, `/VBAT` och `/VBAT_CELL`.
 - [ ] **Steg 4: Placera delarna.** Kortkontur, monteringshål och alla fotavtryck kopplade till schemats symboler. U1:s I²C-kontakter hamnar till vänster och SWD-kontakterna till höger, så lägg J1 till höger och SW1 till vänster.
-- [ ] **Steg 5: Rita förbudsytorna.** Antennområdet förlängs från U1 till X = 0. Ringen runt BT1 ligger på `B.Cu`.
+- [ ] **Steg 5: Rita förbudsytorna.** Antennområdet förlängs från U1 till X = 0. Ytan under hållarens pluskontakt följer med fotavtrycket för BT1.
 - [ ] **Steg 6: Dra ledningarna.** Börja med Y1 och avkopplingen av U1, sedan matningen `BT1 → Q1 → JP1 → VDD`, sedan I²C, SWD och knappen. Håll baksidan så fri från ledare som möjligt.
-- [ ] **Steg 7: Lägg jordzonerna** på båda lagren. Jordvior tätt intill U1:s kontakter 1, 16, 27 och 39. Minst fyra vior innanför BT1:s minusyta, täckta med lödmask på framsidan.
-- [ ] **Steg 8: Märk kortet:** plus och minus vid BT1, kontakt 1 på U1, U2 och J1, namn på testpunkterna, `EnvMon CR2032 rev 0.2` samt `Öppna JP1 före programmering`.
+- [ ] **Steg 7: Lägg jordzonerna** på båda lagren. Jordvior tätt intill U1:s kontakter 1, 16, 27 och 39.
+- [ ] **Steg 8: Märk kortet:** plus och minus vid BT1, kontakt 1 på U1, U2 och J1, namn på testpunkterna, `EnvMon CR2477 rev 0.2` samt `Öppna JP1 före programmering`.
 - [ ] **Steg 9: Kör testerna och DRC.** Väntat: godkänt och 0 regelbrott. Tysta ingen regel utan att skriva skälet i README.
 
 ```bash
@@ -157,7 +169,7 @@ kicad-cli pcb drc --schematic-parity --severity-all --refill-zones --save-board 
 ```
 
 - [ ] **Steg 10: Rendera båda sidorna** med `kicad-cli pcb render` och granska placering, texter och lödbarhet.
-- [ ] **Steg 11: Commit:** `Add PCB layout for the CR2032 board`
+- [ ] **Steg 11: Commit:** `Add PCB layout for the CR2477 board`
 
 ### Task 4: Tillverkningsfiler och dokumentation
 
@@ -165,18 +177,18 @@ kicad-cli pcb drc --schematic-parity --severity-all --refill-zones --save-board 
 
 - [ ] **Steg 1: Ignorera `hardware/coin-cell/fab/`** i `.gitignore`.
 - [ ] **Steg 2: Skapa filerna i `fab/`:** Gerber för `F.Cu`, `B.Cu`, `F.Mask`, `B.Mask`, `F.Silkscreen`, `B.Silkscreen`, `F.Paste` och `Edge.Cuts`, borrfil i Excellon-format samt en zip med allt. Skapa också en PDF i skala 1:1 av framsidan.
-- [ ] **Steg 3: Kontrollera innehållet.** `F.Paste` ska ha öppningar för U1 och U2. Konturen ska vara 40 × 60 mm.
+- [ ] **Steg 3: Kontrollera innehållet.** `F.Paste` ska ha öppningar för U1 och U2. Konturen ska vara 45 × 64 mm.
 - [ ] **Steg 4: Uppdatera `hardware/coin-cell/README.md`:** revision 0.2, kommandona för test och tillverkningsfiler, beställningsdata (två lager, 1,6 mm, ENIG, stencil minst 0,1 mm) och lödordningen med temperaturer och fukthantering från designen. Stryk de punkter under "Kvar att göra" som är klara och lägg till mätningarna i uppgift 5.
 - [ ] **Steg 5: Uppdatera raden om `hardware/coin-cell/`** i repots README: där finns nu även en kortlayout.
 - [ ] **Steg 6: Kör alla tester, ERC och DRC igen.** Väntat: godkänt och 0 regelbrott.
-- [ ] **Steg 7: Commit:** `Document manufacturing of the CR2032 board`
+- [ ] **Steg 7: Commit:** `Document manufacturing of the CR2477 board`
 
 ### Task 5: Före beställning (Patrik)
 
 Kräver hårdvara och kan inte göras av en agent. Beställ inte kortet innan allt är avbockat.
 
-- [ ] Skriv ut 1:1-PDF:en, mät konturen till 40 × 60 mm och lägg de riktiga delarna på utskriften.
+- [ ] Skriv ut 1:1-PDF:en, mät konturen till 45 × 64 mm och lägg de riktiga delarna på utskriften.
 - [ ] Välj en SMD-stiftlist till JP1 som passar fotavtrycket.
 - [ ] Mät läckströmmen i C3 vid 3 V. Jämför med budgeten på 5–6 µA.
-- [ ] Mät matningens variation på nRF54L15-DK med CR2032 och samma kondensatorer medan radion sänder. Databladets gräns är 10 mV.
+- [ ] Mät matningens variation på nRF54L15-DK med CR2477 och samma kondensatorer medan radion sänder. Databladets gräns är 10 mV.
 - [ ] Prova Zigbee och strömförbrukning på nRF54L15-DK, även med koordinatorn avstängd.

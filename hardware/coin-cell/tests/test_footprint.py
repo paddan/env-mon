@@ -1,10 +1,21 @@
-"""Kontrollerar fotavtrycket för BL54L15 mot figur 11 i databladet, version 1.9."""
+"""Kontrollerar de egna fotavtrycken mot måtten i databladen."""
 import os
 import unittest
 
 import pcbnew
 
 PROJECT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LIBRARY = os.path.join(PROJECT, "env-mon-coin.pretty")
+
+
+def load(name):
+    return pcbnew.FootprintLoad(LIBRARY, name) if os.path.isdir(LIBRARY) else None
+
+
+def edges_mm(item):
+    """Vänster, höger, överkant och underkant i mm."""
+    box = item.GetBoundingBox()
+    return [pcbnew.ToMM(v) for v in (box.GetLeft(), box.GetRight(), box.GetTop(), box.GetBottom())]
 
 
 def expected_pads():
@@ -19,11 +30,12 @@ def expected_pads():
     return pads
 
 
-class FootprintTest(unittest.TestCase):
+class ModuleFootprintTest(unittest.TestCase):
+    """BL54L15 mot figur 11 i Ezurios datablad, version 1.9."""
+
     @classmethod
     def setUpClass(cls):
-        library = os.path.join(PROJECT, "env-mon-coin.pretty")
-        cls.footprint = pcbnew.FootprintLoad(library, "BL54L15") if os.path.isdir(library) else None
+        cls.footprint = load("BL54L15")
 
     def setUp(self):
         self.assertIsNotNone(self.footprint, "fotavtrycket BL54L15 saknas")
@@ -57,15 +69,42 @@ class FootprintTest(unittest.TestCase):
         zones = list(self.footprint.Zones())
         self.assertEqual(len(zones), 1)
         zone = zones[0]
-        box = zone.GetBoundingBox()
-        edges = [pcbnew.ToMM(v) for v in (box.GetLeft(), box.GetRight(), box.GetTop(), box.GetBottom())]
-        for got, want in zip(edges, (2.0, 7.0, -5.0, 3.5)):
+        for got, want in zip(edges_mm(zone), (2.0, 7.0, -5.0, 3.5)):
             self.assertAlmostEqual(got, want, delta=0.01)
         self.assertTrue(zone.IsOnLayer(pcbnew.F_Cu) and zone.IsOnLayer(pcbnew.B_Cu))
         self.assertTrue(zone.GetDoNotAllowTracks())
         self.assertTrue(zone.GetDoNotAllowVias())
         self.assertTrue(zone.GetDoNotAllowZoneFills())
         self.assertFalse(zone.GetDoNotAllowPads())
+
+
+class BatteryHolderFootprintTest(unittest.TestCase):
+    """BU2477SM-JJ-GTR mot MPD:s måttblad från 2023-12-12."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.footprint = load("MPD_BU2477SM-JJ-GTR")
+
+    def setUp(self):
+        self.assertIsNotNone(self.footprint, "fotavtrycket MPD_BU2477SM-JJ-GTR saknas")
+
+    def test_pads(self):
+        self.assertEqual(sorted(pad.GetNumber() for pad in self.footprint.Pads()), ["1", "2"])
+        for number, x in (("1", 19.05), ("2", -19.05)):
+            edges = edges_mm(self.footprint.FindPadByNumber(number))
+            for got, want in zip(edges, (x - 2.54, x + 2.54, -2.54, 2.54)):
+                self.assertAlmostEqual(got, want, delta=0.005, msg=f"yta {number}")
+
+    def test_no_copper_under_positive_contact(self):
+        zones = list(self.footprint.Zones())
+        self.assertEqual(len(zones), 1)
+        for got, want in zip(edges_mm(zones[0]), (9.0, 16.2, -3.0, 3.0)):
+            self.assertAlmostEqual(got, want, delta=0.01)
+        self.assertTrue(zones[0].IsOnLayer(pcbnew.F_Cu))
+        self.assertFalse(zones[0].IsOnLayer(pcbnew.B_Cu))
+        self.assertTrue(zones[0].GetDoNotAllowTracks())
+        self.assertTrue(zones[0].GetDoNotAllowVias())
+        self.assertTrue(zones[0].GetDoNotAllowZoneFills())
 
 
 if __name__ == "__main__":

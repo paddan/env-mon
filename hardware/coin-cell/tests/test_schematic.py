@@ -40,6 +40,11 @@ class SchematicTest(unittest.TestCase):
     def test_module_footprint(self):
         self.assertEqual(self.footprints["U1"], "env-mon-coin:BL54L15")
 
+    def test_battery_holder(self):
+        self.assertEqual(self.footprints["BT1"], "env-mon-coin:MPD_BU2477SM-JJ-GTR")
+        self.assertEqual(self.nets["BT1", "1"], "/VBAT_CELL")
+        self.assertEqual(self.nets["BT1", "2"], "GND")
+
     def test_jumper_is_surface_mounted(self):
         self.assertEqual(self.footprints["JP1"],
                          "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical_SMD_Pin1Left")
