@@ -53,7 +53,7 @@ pio device monitor -b 115200
 - Zigbee TX power endpoint
 - Zigbee Diagnostics attributes for link metrics (`LastRSSI`, `LastLQI`)
 - Zigbee custom cluster (`0xFC00`) with TX power attribute (`0x0000`, dBm)
-- Unique Zigbee model identity per device (`EnvMon-XXXXX`, derived from chip ID)
+- Same Zigbee model (`EnvMon`) on every device; units are told apart by IEEE address, which the debug build logs at startup
 - Local serial measurement logging even when Zigbee is not connected
 - Configurable BME280 reporting interval (`MONITOR_MEASURE_INTERVAL_S`)
 - Deep sleep between measurements; the radio is only started when a value has changed or a heartbeat is due
@@ -125,7 +125,9 @@ This device is intended to join a Home Assistant Zigbee network as a Zigbee end 
 It should appear with:
 
 - manufacturer: `JPL Design`
-- model: `EnvMon-XXXXX`
+- model: `EnvMon`
+
+All units show the same model, so rename each device in Home Assistant. The IEEE address is printed on the `Zigbee identity` line in the debug build's serial log.
 
 ### Expected entities
 
@@ -170,7 +172,7 @@ The reset input is active-low by default on `D2` (`GPIO_NUM_2`), so a button pre
 If the device joins the Zigbee network but does not show up as a usable Home Assistant device, check these points:
 
 - make sure you are not looking at the coordinator device page; the coordinator is typically `CC2652` / `Texas Instruments` and has `Nwk: 0x0000`
-- the EnvMon device should appear separately with IEEE `58:e6:c5:ff:fe:19:ae:20`, manufacturer `JPL Design`, and model `EnvMon-XXXXX`
+- the EnvMon device should appear separately with manufacturer `JPL Design`, model `EnvMon`, and the IEEE address from the serial log (for example `58:e6:c5:ff:fe:19:ae:20`)
 - if needed, enable temporary debug logging in Home Assistant using the `logger.set_level` action for:
   - `zha: debug`
   - `zigpy: debug`

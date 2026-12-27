@@ -4,10 +4,10 @@
 #include <Zigbee.h>
 #include <ep/ZigbeeAnalog.h>
 #include <atomic>
-#include <cstdio>
 #include <cstring>
 #include <esp_ieee802154.h>
 #include <esp_log.h>
+#include <esp_mac.h>
 #include <esp_timer.h>
 #include <esp_zigbee_attribute.h>
 #include <esp_zigbee_cluster.h>
@@ -34,7 +34,6 @@ constexpr float HUMIDITY_INITIAL_PCT = 50.0f;
 constexpr int16_t PRESSURE_MIN_HPA = 300;
 constexpr int16_t PRESSURE_MAX_HPA = 1100;
 constexpr int16_t PRESSURE_TOLERANCE_HPA = 1;
-constexpr size_t ZCL_MAX_TEXT_LENGTH = 32;
 constexpr float BATTERY_MIN_V = 3.0f;
 constexpr float BATTERY_MAX_V = 4.2f;
 constexpr uint16_t CUSTOM_TX_POWER_CLUSTER_ID = 0xFC00;
@@ -332,30 +331,14 @@ uint8_t batteryDeciVolts(float voltage) {
     return static_cast<uint8_t>(deciVolts);
 }
 
-void configureZigbeeIdentity(char *manufacturerOut, size_t manufacturerSize, char *modelOut, size_t modelSize,
-                             const char *manufacturer, const char *model) {
-    const char *manufacturerValue = manufacturer != nullptr ? manufacturer : "EnvMon";
-    const char *modelValue = model != nullptr ? model : "C6-BME280";
-
-    snprintf(manufacturerOut, manufacturerSize, "%.*s", static_cast<int>(ZCL_MAX_TEXT_LENGTH), manufacturerValue);
-
-    // Keep a short stable identifier derived from eFuse MAC so identical firmware images are still distinguishable.
-    const uint32_t shortChipId = static_cast<uint32_t>(ESP.getEfuseMac() & 0xFFFFFULL);
-    const char *placeholder = strstr(modelValue, "XXXXX");
-    if (placeholder != nullptr) {
-        const size_t prefixLen = static_cast<size_t>(placeholder - modelValue);
-        const char *suffix = placeholder + strlen("XXXXX");
-        char expandedModel[64];
-        snprintf(expandedModel, sizeof(expandedModel), "%.*s%05lX%s", static_cast<int>(prefixLen), modelValue,
-                 static_cast<unsigned long>(shortChipId), suffix);
-        snprintf(modelOut, modelSize, "%.*s", static_cast<int>(ZCL_MAX_TEXT_LENGTH), expandedModel);
-        return;
+// The IEEE address is what tells units apart; the model is the same for all of them.
+void logZigbeeIdentity(const char *manufacturer, const char *model) {
+    uint8_t ieee[8] = {};
+    if (esp_read_mac(ieee, ESP_MAC_IEEE802154) != ESP_OK) {
+        ESP_LOGW(TAG, "Could not read the IEEE address");
     }
-
-    constexpr size_t suffixLength = 1 + 5; // "-XXXXX"
-    constexpr size_t maxBaseLength = ZCL_MAX_TEXT_LENGTH - suffixLength;
-    snprintf(modelOut, modelSize, "%.*s-%05lX", static_cast<int>(maxBaseLength), modelValue,
-             static_cast<unsigned long>(shortChipId));
+    ESP_LOGI(TAG, "Zigbee identity: manufacturer='%s', model='%s', ieee=%02x:%02x:%02x:%02x:%02x:%02x:%02x:%02x",
+             manufacturer, model, ieee[0], ieee[1], ieee[2], ieee[3], ieee[4], ieee[5], ieee[6], ieee[7]);
 }
 } // namespace
 
@@ -514,8 +497,6 @@ class ZigbeeRuntime {
     ZigbeePressureSensor pressureSensor;
     ZigbeeAnalog rssiSensor;
     ZigbeeAnalog txPowerSensor;
-    char manufacturerIdentity[ZCL_MAX_TEXT_LENGTH + 1];
-    char modelIdentity[ZCL_MAX_TEXT_LENGTH + 1];
 };
 
 alignas(ZigbeeRuntime) static uint8_t runtimeStorage[sizeof(ZigbeeRuntime)];
@@ -538,11 +519,9 @@ static ZigbeeRuntime &getRuntime(const ZigbeeReportingConfig &reportingConfig) {
 
 void ZigbeeEnvMonitor::addAndConfigureEndpoints() {
     ZigbeeRuntime &r = getRuntime(reportingConfig_);
-    configureZigbeeIdentity(r.manufacturerIdentity, sizeof(r.manufacturerIdentity), r.modelIdentity,
-                            sizeof(r.modelIdentity), reportingConfig_.manufacturer, reportingConfig_.model);
-    ESP_LOGI(TAG, "Zigbee identity: manufacturer='%s', model='%s'", r.manufacturerIdentity, r.modelIdentity);
+    logZigbeeIdentity(reportingConfig_.manufacturer, reportingConfig_.model);
 
-    r.tempSensor.setManufacturerAndModel(r.manufacturerIdentity, r.modelIdentity);
+    r.tempSensor.setManufacturerAndModel(reportingConfig_.manufacturer, reportingConfig_.model);
     r.tempSensor.setPowerSource(ZB_POWER_SOURCE_BATTERY, 100, 42);
     r.tempSensor.setMinMaxValue(TEMPERATURE_MIN_C, TEMPERATURE_MAX_C);
     r.tempSensor.setTolerance(TEMPERATURE_TOLERANCE_C);
@@ -552,18 +531,18 @@ void ZigbeeEnvMonitor::addAndConfigureEndpoints() {
                  "Link metric clusters could not be configured; RSSI/LQI/TX-power Zigbee reporting will be disabled");
     }
 
-    r.pressureSensor.setManufacturerAndModel(r.manufacturerIdentity, r.modelIdentity);
+    r.pressureSensor.setManufacturerAndModel(reportingConfig_.manufacturer, reportingConfig_.model);
     r.pressureSensor.setMinMaxValue(PRESSURE_MIN_HPA, PRESSURE_MAX_HPA);
     r.pressureSensor.setTolerance(PRESSURE_TOLERANCE_HPA);
 
-    r.rssiSensor.setManufacturerAndModel(r.manufacturerIdentity, r.modelIdentity);
+    r.rssiSensor.setManufacturerAndModel(reportingConfig_.manufacturer, reportingConfig_.model);
     r.rssiSensor.addAnalogInput();
     r.rssiSensor.setAnalogInputApplication(ESP_ZB_ZCL_AI_SET_APP_TYPE_WITH_ID(ESP_ZB_ZCL_AI_APP_TYPE_OTHER, 0x1001));
     r.rssiSensor.setAnalogInputDescription("RSSI (dBm)");
     r.rssiSensor.setAnalogInputResolution(1.0f);
     r.rssiSensor.setAnalogInputMinMax(RSSI_MIN_DBM, RSSI_MAX_DBM);
 
-    r.txPowerSensor.setManufacturerAndModel(r.manufacturerIdentity, r.modelIdentity);
+    r.txPowerSensor.setManufacturerAndModel(reportingConfig_.manufacturer, reportingConfig_.model);
     r.txPowerSensor.addAnalogInput();
     r.txPowerSensor.setAnalogInputApplication(ESP_ZB_ZCL_AI_SET_APP_TYPE_WITH_ID(ESP_ZB_ZCL_AI_APP_TYPE_OTHER, 0x1002));
     r.txPowerSensor.setAnalogInputDescription("TX Power (dBm)");

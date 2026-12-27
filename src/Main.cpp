@@ -49,7 +49,7 @@ constexpr ZigbeeReportingConfig ZIGBEE_REPORTING_CONFIG = {
     .reportRssiDeltaDbm = 1.0f,
     .reportTxPowerDeltaDbm = 1.0f,
     .manufacturer = "JPL Design",
-    .model = "EnvMon-XXXXX",
+    .model = "EnvMon",
 };
 
 constexpr ZigbeeJoinConfig ZIGBEE_JOIN_CONFIG = {
