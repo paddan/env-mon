@@ -44,16 +44,60 @@
 #error "MONITOR_BME280_SCL_PIN must be provided via platformio.ini build_flags"
 #endif
 
+// How often the sensor is read. The radio stays off unless a report is due.
 #ifndef MONITOR_MEASURE_INTERVAL_S
-#define MONITOR_MEASURE_INTERVAL_S 30
+#define MONITOR_MEASURE_INTERVAL_S 300
+#endif
+
+// Shortest time between two change-triggered reports. This bounds the worst-case battery drain.
+#ifndef MONITOR_REPORT_MIN_INTERVAL_S
+#define MONITOR_REPORT_MIN_INTERVAL_S 600
+#endif
+
+// A report is sent at least this often even if nothing changes. Keep below ZHA's 6 h battery device timeout.
+#ifndef MONITOR_REPORT_HEARTBEAT_S
+#define MONITOR_REPORT_HEARTBEAT_S 3600
+#endif
+
+// Battery, RSSI and TX power are sent this often, together with a regular report.
+#ifndef MONITOR_DIAGNOSTICS_INTERVAL_S
+#define MONITOR_DIAGNOSTICS_INTERVAL_S 21600
+#endif
+
+#ifndef MONITOR_REPORT_TEMP_DELTA_C
+#define MONITOR_REPORT_TEMP_DELTA_C 0.3f
+#endif
+
+#ifndef MONITOR_REPORT_HUMIDITY_DELTA_PCT
+#define MONITOR_REPORT_HUMIDITY_DELTA_PCT 2.0f
+#endif
+
+#ifndef MONITOR_REPORT_PRESSURE_DELTA_HPA
+#define MONITOR_REPORT_PRESSURE_DELTA_HPA 1.0f
+#endif
+
+// Upper limit for the doubling retry interval while the network is unreachable.
+#ifndef MONITOR_RETRY_MAX_INTERVAL_S
+#define MONITOR_RETRY_MAX_INTERVAL_S 3600
+#endif
+
+// Sleep time after a failed first pairing. A button press or reset starts a new attempt immediately.
+#ifndef MONITOR_UNPAIRED_SLEEP_S
+#define MONITOR_UNPAIRED_SLEEP_S 86400
+#endif
+
+// How long to wait for the coordinator to confirm a report before going back to sleep.
+#ifndef MONITOR_REPORT_CONFIRM_TIMEOUT_MS
+#define MONITOR_REPORT_CONFIRM_TIMEOUT_MS 1500UL
+#endif
+
+// Wake from deep sleep on the reset button. The pin must be an LP GPIO (GPIO0-GPIO7 on ESP32-C6).
+#ifndef MONITOR_BUTTON_WAKEUP
+#define MONITOR_BUTTON_WAKEUP 1
 #endif
 
 #ifndef MONITOR_BME280_SCAN_AT_BOOT
 #define MONITOR_BME280_SCAN_AT_BOOT 0
-#endif
-
-#ifndef MONITOR_ZIGBEE_EXPLICIT_REPORTS
-#define MONITOR_ZIGBEE_EXPLICIT_REPORTS 0
 #endif
 
 #ifndef MONITOR_FIRST_JOIN_AWAKE_S
@@ -64,8 +108,10 @@
 #define MONITOR_DISABLE_DEEP_SLEEP 0
 #endif
 
+// Transmitting takes a few milliseconds per report while a lost frame costs a second of reception at 74 mA,
+// so a lower floor than this saves nothing in practice.
 #ifndef MONITOR_ZIGBEE_TX_POWER_MIN_DBM
-#define MONITOR_ZIGBEE_TX_POWER_MIN_DBM 0
+#define MONITOR_ZIGBEE_TX_POWER_MIN_DBM 8
 #endif
 
 #ifndef MONITOR_ZIGBEE_TX_POWER_MAX_DBM
@@ -73,11 +119,11 @@
 #endif
 
 #ifndef MONITOR_ZIGBEE_TX_POWER_STEP_DBM
-#define MONITOR_ZIGBEE_TX_POWER_STEP_DBM 2
+#define MONITOR_ZIGBEE_TX_POWER_STEP_DBM 4
 #endif
 
-#ifndef MONITOR_ZIGBEE_TX_POWER_SUCCESSFUL_JOIN_COUNT
-#define MONITOR_ZIGBEE_TX_POWER_SUCCESSFUL_JOIN_COUNT 3
+#ifndef MONITOR_ZIGBEE_TX_POWER_CONFIRMED_REPORT_COUNT
+#define MONITOR_ZIGBEE_TX_POWER_CONFIRMED_REPORT_COUNT 10
 #endif
 
 #ifndef MONITOR_ZIGBEE_LINK_METRICS_MAX_AGE_MS
@@ -85,11 +131,11 @@
 #endif
 
 #ifndef MONITOR_ZIGBEE_REJOIN_TIMEOUT_MS
-#define MONITOR_ZIGBEE_REJOIN_TIMEOUT_MS 15000UL
+#define MONITOR_ZIGBEE_REJOIN_TIMEOUT_MS 8000UL
 #endif
 
-// Increment this value whenever RTC-persisted state (TX power learning, interview flag) should be
+// Increment this value whenever RTC-persisted state (TX power learning, last reported values) should be
 // invalidated after a firmware update. RTC RAM survives deep sleep but is not cleared on OTA flash.
 #ifndef MONITOR_FIRMWARE_VERSION
-#define MONITOR_FIRMWARE_VERSION 1UL
+#define MONITOR_FIRMWARE_VERSION 2UL
 #endif

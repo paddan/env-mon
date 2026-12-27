@@ -1,7 +1,11 @@
 #include "BoardConfig.h"
 #include <Arduino.h>
+#include <battery.h>
+#include <bme280.h>
+#include <driver/rtc_io.h>
 #include <esp_log.h>
 #include <esp_sleep.h>
+#include <report_policy.h>
 #include <zigbee_env_monitor.h>
 
 namespace {
@@ -9,6 +13,11 @@ constexpr char TAG[] = "envmon-main";
 constexpr uint32_t FACTORY_RESET_HOLD_MS = 3000UL;
 constexpr uint32_t JOIN_STATUS_LOG_INTERVAL_MS = 5000UL;
 constexpr uint32_t ZIGBEE_START_TIMEOUT_MS = 120000UL;
+constexpr uint32_t USB_DISCONNECT_DEBOUNCE_MS = 10000UL;
+constexpr float PRESSURE_MIN_HPA = 300.0f;
+constexpr float PRESSURE_MAX_HPA = 1100.0f;
+constexpr float TEMPERATURE_MIN_C = -40.0f;
+constexpr float TEMPERATURE_MAX_C = 85.0f;
 
 #if MONITOR_MEASURE_INTERVAL_S < 1
 #error "MONITOR_MEASURE_INTERVAL_S must be >= 1"
@@ -16,13 +25,24 @@ constexpr uint32_t ZIGBEE_START_TIMEOUT_MS = 120000UL;
 constexpr uint32_t MEASURE_INTERVAL_S = MONITOR_MEASURE_INTERVAL_S;
 constexpr uint32_t FIRST_JOIN_AWAKE_S = MONITOR_FIRST_JOIN_AWAKE_S;
 
+constexpr ReportPolicyConfig REPORT_POLICY = {
+    .measureIntervalS = MONITOR_MEASURE_INTERVAL_S,
+    .minReportIntervalS = MONITOR_REPORT_MIN_INTERVAL_S,
+    .heartbeatIntervalS = MONITOR_REPORT_HEARTBEAT_S,
+    .diagnosticsIntervalS = MONITOR_DIAGNOSTICS_INTERVAL_S,
+    .maxRetryIntervalS = MONITOR_RETRY_MAX_INTERVAL_S,
+    .temperatureDeltaC = MONITOR_REPORT_TEMP_DELTA_C,
+    .humidityDeltaPct = MONITOR_REPORT_HUMIDITY_DELTA_PCT,
+    .pressureDeltaHpa = MONITOR_REPORT_PRESSURE_DELTA_HPA,
+};
+
 constexpr ZigbeeReportingConfig ZIGBEE_REPORTING_CONFIG = {
     .sensorEndpoint = 10,
     .pressureEndpoint = 11,
     .rssiEndpoint = 12,
     .txPowerEndpoint = 13,
     .reportMinIntervalS = 10,
-    .reportMaxIntervalS = 300,
+    .reportMaxIntervalS = MONITOR_REPORT_HEARTBEAT_S,
     .reportTempDeltaC = 0.2f,
     .reportHumidityDeltaPct = 1.0f,
     .reportPressureDeltaHpa = 1,
@@ -39,16 +59,19 @@ constexpr ZigbeeJoinConfig ZIGBEE_JOIN_CONFIG = {
 };
 
 ZigbeeEnvMonitor zigbeeMonitor(ZIGBEE_REPORTING_CONFIG, ZIGBEE_JOIN_CONFIG);
+Bme280Sensor climateSensor;
 
 bool resetPinArmed = false;
 uint32_t resetPressStartedMs = 0;
-RTC_DATA_ATTR bool firstJoinInterviewCompleted = false;
+RTC_DATA_ATTR ReportState reportState = {};
 RTC_DATA_ATTR uint32_t rtcStateVersion = 0;
+bool consoleStarted = false;
 bool activeModeEnabled = false;
 uint32_t lastActiveMeasurementMs = 0;
+uint32_t lastStayAwakeMs = 0;
 
 void flushLogs() {
-    if (static_cast<bool>(Serial)) {
+    if (consoleStarted && static_cast<bool>(Serial)) {
         Serial.flush();
     }
 }
@@ -62,7 +85,7 @@ bool isResetPressed() {
 }
 
 bool isUsbConsoleConnected() {
-    return static_cast<bool>(Serial);
+    return consoleStarted && static_cast<bool>(Serial);
 }
 
 bool shouldStayAwake() {
@@ -92,7 +115,6 @@ bool resetButtonHeldForFactoryReset() {
     }
 
     if ((millis() - resetPressStartedMs) >= FACTORY_RESET_HOLD_MS) {
-        firstJoinInterviewCompleted = false;
         return true;
     }
 
@@ -100,7 +122,6 @@ bool resetButtonHeldForFactoryReset() {
 }
 
 void restartZigbeeJoin(const char *reason) {
-    firstJoinInterviewCompleted = false;
     ESP_LOGW(TAG, "%s", reason);
     if (zigbeeMonitor.isStarted()) {
         zigbeeMonitor.factoryResetNetwork();
@@ -111,7 +132,7 @@ void restartZigbeeJoin(const char *reason) {
 }
 
 void keepAwakeForInitialInterview() {
-    if (FIRST_JOIN_AWAKE_S == 0 || firstJoinInterviewCompleted) {
+    if (FIRST_JOIN_AWAKE_S == 0) {
         return;
     }
 
@@ -136,27 +157,74 @@ void keepAwakeForInitialInterview() {
         }
         delay(250);
     }
-
-    firstJoinInterviewCompleted = true;
 }
 
-void enterDeepSleep() {
-    if (shouldStayAwake()) {
-        if (isUsbConsoleConnected()) {
-            ESP_LOGI(TAG, "USB serial is connected; skipping deep sleep and continuing periodic measurements");
-        } else {
-            ESP_LOGI(TAG, "Deep sleep disabled; continuing periodic measurements");
-        }
-        flushLogs();
-        activeModeEnabled = true;
-        lastActiveMeasurementMs = millis();
+void configureResetPin() {
+#if MONITOR_BUTTON_WAKEUP
+    // The pad is latched as an LP GPIO with its pull resistor during deep sleep; hand it back to the GPIO matrix.
+    rtc_gpio_hold_dis(MONITOR_RESET_PIN);
+    rtc_gpio_deinit(MONITOR_RESET_PIN);
+#endif
+#if MONITOR_RESET_ACTIVE_HIGH
+    pinMode(MONITOR_RESET_PIN, INPUT_PULLDOWN);
+#else
+    pinMode(MONITOR_RESET_PIN, INPUT_PULLUP);
+#endif
+}
+
+void enableButtonWakeup() {
+#if MONITOR_BUTTON_WAKEUP
+    // A pressed or shorted button would wake the device again immediately, so leave it out of this sleep cycle.
+    if (isResetPressed()) {
+        ESP_LOGW(TAG, "Reset button is active; not using it as a wakeup source");
         return;
     }
 
-    const uint64_t sleepDurationUs = static_cast<uint64_t>(MEASURE_INTERVAL_S) * 1000000ULL;
-    ESP_LOGI(TAG, "Entering deep sleep for %u seconds", MEASURE_INTERVAL_S);
+    rtc_gpio_init(MONITOR_RESET_PIN);
+    rtc_gpio_set_direction(MONITOR_RESET_PIN, RTC_GPIO_MODE_INPUT_ONLY);
+#if MONITOR_RESET_ACTIVE_HIGH
+    rtc_gpio_pullup_dis(MONITOR_RESET_PIN);
+    rtc_gpio_pulldown_en(MONITOR_RESET_PIN);
+    constexpr esp_sleep_ext1_wakeup_mode_t mode = ESP_EXT1_WAKEUP_ANY_HIGH;
+#else
+    rtc_gpio_pulldown_dis(MONITOR_RESET_PIN);
+    rtc_gpio_pullup_en(MONITOR_RESET_PIN);
+    constexpr esp_sleep_ext1_wakeup_mode_t mode = ESP_EXT1_WAKEUP_ANY_LOW;
+#endif
+    const esp_err_t err = esp_sleep_enable_ext1_wakeup(1ULL << MONITOR_RESET_PIN, mode);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to configure button wakeup (%d)", static_cast<int>(err));
+    }
+#endif
+}
+
+// Used after a button wakeup, where the press itself is what started the device.
+bool isButtonStillHeldAfterWakeup() {
+    const uint32_t startMs = millis();
+    while (isResetPressed()) {
+        if ((millis() - startMs) >= FACTORY_RESET_HOLD_MS) {
+            return true;
+        }
+        delay(20);
+    }
+    return false;
+}
+
+void enterDeepSleep(uint32_t sleepS) {
+    if (shouldStayAwake()) {
+        ESP_LOGI(TAG, "USB serial connected or deep sleep disabled; continuing periodic measurements");
+        flushLogs();
+        activeModeEnabled = true;
+        lastActiveMeasurementMs = millis();
+        lastStayAwakeMs = lastActiveMeasurementMs;
+        return;
+    }
+
+    ESP_LOGI(TAG, "Entering deep sleep for %lu seconds", static_cast<unsigned long>(sleepS));
     flushLogs();
-    const esp_err_t wakeupErr = esp_sleep_enable_timer_wakeup(sleepDurationUs);
+    addElapsedTime(reportState, sleepS + millis() / 1000UL);
+    enableButtonWakeup();
+    const esp_err_t wakeupErr = esp_sleep_enable_timer_wakeup(static_cast<uint64_t>(sleepS) * 1000000ULL);
     if (wakeupErr != ESP_OK) {
         ESP_LOGE(TAG, "Failed to configure timer wakeup (%d), restarting", static_cast<int>(wakeupErr));
         flushLogs();
@@ -164,54 +232,106 @@ void enterDeepSleep() {
     }
 
     esp_deep_sleep_start();
+}
 
-    ESP_LOGE(TAG, "esp_deep_sleep_start returned unexpectedly, restarting");
-    flushLogs();
-    ESP.restart();
+bool measureClimate(ClimateSample &sample) {
+    if (!climateSensor.measure()) {
+        return false;
+    }
+    sample = {climateSensor.temperature, climateSensor.humidity, climateSensor.pressure};
+    ESP_LOGI(TAG, "Measurement: temp=%.2f C, humidity=%.2f %%, pressure=%.1f hPa", sample.temperatureC,
+             sample.humidityPct, sample.pressureHpa);
+
+    if (sample.temperatureC < TEMPERATURE_MIN_C || sample.temperatureC > TEMPERATURE_MAX_C ||
+        sample.pressureHpa < PRESSURE_MIN_HPA || sample.pressureHpa > PRESSURE_MAX_HPA) {
+        ESP_LOGE(TAG, "BME280 reading out of physical range; discarding");
+        return false;
+    }
+    return true;
+}
+
+void publishAndRecord(const ClimateSample &sample, float batteryVoltage, bool includeDiagnostics) {
+    if (zigbeeMonitor.publishMeasurement(sample, batteryVoltage, includeDiagnostics)) {
+        recordReportSuccess(reportState, sample, includeDiagnostics);
+    } else {
+        recordReportFailure(reportState);
+    }
+}
+
+// Starts the radio, sends one report and returns how long to sleep afterwards.
+uint32_t runZigbeeCycle(bool eraseNetwork, bool sampleValid, ClimateSample sample, bool includeDiagnostics) {
+    // Read before the radio starts, while the battery is not loaded.
+    const float batteryVoltage = readBatteryVoltage(MONITOR_BATTERY_PIN);
+
+    zigbeeMonitor.addAndConfigureEndpoints();
+    if (!zigbeeMonitor.beginEndDevice(eraseNetwork)) {
+        ESP_LOGW(TAG, "Zigbee could not reach its network");
+        recordReportFailure(reportState);
+        return nextSleepSeconds(reportState, REPORT_POLICY);
+    }
+
+    if (!zigbeeMonitor.waitForNetworkJoin(resetButtonHeldForFactoryReset)) {
+        recordReportFailure(reportState);
+        return zigbeeMonitor.isPairing() ? MONITOR_UNPAIRED_SLEEP_S : nextSleepSeconds(reportState, REPORT_POLICY);
+    }
+
+    if (zigbeeMonitor.isPairing()) {
+        // Bindings are created during the interview, so reports sent before it has finished would be lost.
+        if (!shouldStayAwake()) {
+            keepAwakeForInitialInterview();
+        }
+        sampleValid = measureClimate(sample);
+    }
+
+    if (sampleValid) {
+        publishAndRecord(sample, batteryVoltage, includeDiagnostics);
+    }
+    return nextSleepSeconds(reportState, REPORT_POLICY);
 }
 } // namespace
 
 void setup() {
-    Serial.begin(115200);
-    delay(200);
-    Serial.setDebugOutput(true);
+    const esp_sleep_wakeup_cause_t wakeupCause = esp_sleep_get_wakeup_cause();
+    const bool timerWakeup = wakeupCause == ESP_SLEEP_WAKEUP_TIMER;
+
+    // The console costs more awake time than a whole measurement, so only start it when someone may be watching.
+    if (!timerWakeup || CORE_DEBUG_LEVEL >= ARDUHAL_LOG_LEVEL_INFO) {
+        Serial.begin(115200);
+        delay(200);
+        Serial.setDebugOutput(true);
+        consoleStarted = true;
+    }
 
     // Invalidate RTC-persisted state when MONITOR_FIRMWARE_VERSION is bumped after a firmware update.
-    // RTC RAM survives deep sleep but is not cleared by OTA flashing, so learned TX power and the
-    // interview-completed flag can carry stale values across incompatible firmware changes.
+    // RTC RAM survives deep sleep but is not cleared by OTA flashing, so learned TX power and the last
+    // reported values can carry stale data across incompatible firmware changes.
     if (rtcStateVersion != static_cast<uint32_t>(MONITOR_FIRMWARE_VERSION)) {
         ESP_LOGI(TAG, "Firmware version changed (rtcVer=%lu → fwVer=%lu); resetting persistent RTC state",
-                 static_cast<unsigned long>(rtcStateVersion),
-                 static_cast<unsigned long>(MONITOR_FIRMWARE_VERSION));
-        firstJoinInterviewCompleted = false;
+                 static_cast<unsigned long>(rtcStateVersion), static_cast<unsigned long>(MONITOR_FIRMWARE_VERSION));
+        reportState = {};
         ZigbeeEnvMonitor::resetAdaptiveTxPowerRtcState();
         rtcStateVersion = static_cast<uint32_t>(MONITOR_FIRMWARE_VERSION);
     }
 
-#if MONITOR_RESET_ACTIVE_HIGH
-    pinMode(MONITOR_RESET_PIN, INPUT_PULLDOWN);
-#else
-    pinMode(MONITOR_RESET_PIN, INPUT_PULLUP);
-#endif
+    configureResetPin();
+    const bool eraseNetwork = wakeupCause == ESP_SLEEP_WAKEUP_EXT1 && isButtonStillHeldAfterWakeup();
+    if (eraseNetwork) {
+        ESP_LOGW(TAG, "Reset button held; forgetting the Zigbee network and pairing again");
+        reportState = {};
+        ZigbeeEnvMonitor::resetAdaptiveTxPowerRtcState();
+    }
 
-    bool zigbeeReady = false;
-    zigbeeMonitor.addAndConfigureEndpoints();
-    if (!zigbeeMonitor.beginEndDevice()) {
-        ESP_LOGW(TAG, "Zigbee failed to start; continuing with local measurement logging only");
-    } else {
-        zigbeeMonitor.publishMeasurement();
-        zigbeeReady = zigbeeMonitor.waitForNetworkJoin(resetButtonHeldForFactoryReset);
-        if (!zigbeeReady) {
-            ESP_LOGW(TAG, "Zigbee is not connected yet; local logs will continue until a network is available");
-        } else if (!shouldStayAwake()) {
-            keepAwakeForInitialInterview();
-        }
-        enterDeepSleep();
+    ClimateSample sample = {};
+    const bool sampleValid = measureClimate(sample);
+
+    // Power-on and button presses always report. A timer wakeup only starts the radio when there is news.
+    if (timerWakeup && (!sampleValid || !isReportDue(reportState, sample, REPORT_POLICY))) {
+        enterDeepSleep(nextSleepSeconds(reportState, REPORT_POLICY));
         return;
     }
 
-    zigbeeMonitor.publishMeasurement();
-    enterDeepSleep();
+    const bool includeDiagnostics = !timerWakeup || isDiagnosticsDue(reportState, REPORT_POLICY);
+    enterDeepSleep(runZigbeeCycle(eraseNetwork, sampleValid, sample, includeDiagnostics));
 }
 
 void loop() {
@@ -221,8 +341,20 @@ void loop() {
         }
 
         const uint32_t now = millis();
+        // Staying awake after the cable has been pulled would empty the battery within a day.
+        if (shouldStayAwake()) {
+            lastStayAwakeMs = now;
+        } else if ((now - lastStayAwakeMs) >= USB_DISCONNECT_DEBOUNCE_MS) {
+            activeModeEnabled = false;
+            enterDeepSleep(nextSleepSeconds(reportState, REPORT_POLICY));
+            return;
+        }
+
         if ((now - lastActiveMeasurementMs) >= (MEASURE_INTERVAL_S * 1000UL)) {
-            zigbeeMonitor.publishMeasurement();
+            ClimateSample sample = {};
+            if (measureClimate(sample)) {
+                publishAndRecord(sample, readBatteryVoltage(MONITOR_BATTERY_PIN), true);
+            }
             lastActiveMeasurementMs = now;
         }
 

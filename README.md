@@ -6,17 +6,31 @@ ESP32-C6 Zigbee end-device firmware for EnvMon using a BME280 sensor.
 
 - `src/` main firmware entrypoint (`Main.cpp`)
 - `include/` shared project config headers (`BoardConfig.h`)
-- `lib/bme280-sensor/` BME280 initialization + measurement helper
+- `lib/bme280-sensor/` minimal forced-mode BME280 driver
+- `lib/bme280-compensation/` Bosch compensation formulas (host-testable)
+- `lib/report-policy/` decides when the radio is started (host-testable)
 - `lib/battery-sensor/` battery voltage sampling helper
 - `lib/zigbee-env-monitor/` Zigbee endpoints, join flow, and reporting orchestration
 - `zigbee.csv` partition layout tuned for Zigbee storage + coredump
+- `enclosure/` 3D-printable box for the XIAO, BME280 and an EEMB LP603449 LiPo, designed in SolidCraft: `env-mon-box.sc` (parametric design), `base.stl` and `lid.stl` (print without supports). The lid snaps on and the BME280 is fastened with an M2 wood screw. The XIAO model inside the `.sc` file comes from [seeed-xiao-esp32c6-cad](https://github.com/saudadez21/seeed-xiao-esp32c6-cad) (CC BY-SA 4.0)
 
-Builds in this repo are done with PlatformIO (`platformio.ini`).
+Builds in this repo are done with PlatformIO (`platformio.ini`). The platform version is pinned: Arduino core 4.x replaced the `esp_zb_*` API that the firmware uses. The pinned version needs PlatformIO running on Python 3.10-3.14. Homebrew's `platformio` runs on Python 3.15 and fails, so install PlatformIO with `uv`, which must be installed first:
+
+```sh
+brew install uv
+uv tool install platformio --python 3.13
+brew unlink platformio   # only if Homebrew's platformio is installed
+uv tool update-shell     # puts ~/.local/bin on PATH; open a new terminal afterwards
+```
+
+`pio system info` shows which Python PlatformIO runs on.
 
 ## Build
 
 ```sh
-pio run -e esp32c6_zigbee_ed
+pio run -e esp32c6_zigbee_ed         # battery build
+pio run -e esp32c6_zigbee_ed_debug   # verbose logging, 30 s interval, not for battery use
+pio test -e native                   # host tests
 ```
 
 ## Upload
@@ -42,31 +56,35 @@ pio device monitor -b 115200
 - Unique Zigbee model identity per device (`EnvMon-XXXXX`, derived from chip ID)
 - Local serial measurement logging even when Zigbee is not connected
 - Configurable BME280 reporting interval (`MONITOR_MEASURE_INTERVAL_S`)
-- Deep sleep between measurements
-- Short battery-friendly rejoin timeout after the device has already been paired once
+- Deep sleep between measurements; the radio is only started when a value has changed or a heartbeat is due
+- Short rejoin timeout and a doubling retry interval while the network is unreachable
 - Factory reset of Zigbee NVRAM by holding reset button for ~3 seconds
 
-## Pin defaults
+## Wiring (XIAO ESP32-C6)
 
-- `MONITOR_BME280_SDA_PIN=D4`
-- `MONITOR_BME280_SCL_PIN=D5`
-- `MONITOR_BATTERY_PIN=A0` (ADC-capable on XIAO ESP32-C6)
-- `MONITOR_BATTERY_DIVIDER_RATIO=2.0f`
-- `MONITOR_RESET_PIN=GPIO_NUM_2` (active-low)
-- `MONITOR_MEASURE_INTERVAL_S=30`
-- `MONITOR_ZIGBEE_REJOIN_TIMEOUT_MS=15000`
+Pins are named as printed on the XIAO board.
 
-Adjust pins in `platformio.ini` build flags as needed.
+| XIAO marking | GPIO | Connect to | Build flag |
+| --- | --- | --- | --- |
+| `D4` | GPIO22 | BME280 `SDA` | `MONITOR_BME280_SDA_PIN=D4` |
+| `D5` | GPIO23 | BME280 `SCL` | `MONITOR_BME280_SCL_PIN=D5` |
+| `3V3` | - | BME280 `VCC` / `VIN` | - |
+| `GND` | - | BME280 `GND`, button, divider bottom | - |
+| `D0` (also `A0`) | GPIO0 | Battery divider midpoint | `MONITOR_BATTERY_PIN=A0` |
+| `D2` | GPIO2 | Button, other side to `GND` | `MONITOR_RESET_PIN=GPIO_NUM_2` |
+| `BAT+` / `BAT-` pads (underside) | - | Battery | - |
 
-## XIAO ESP32-C6 battery note
+- Battery divider: `BAT+` -> 200k -> `D0` -> 200k -> `GND` (ratio 2:1, `MONITOR_BATTERY_DIVIDER_RATIO=2.0f`). 1M/1M with 100 nF from `D0` to `GND` draws less; see [Hardware](#hardware).
+  Without the divider, battery reads stay near 0 V.
+- The button is active-low with the internal pull-up, so no external resistor is needed.
+  It must stay on `D0`-`D2` (GPIO0-GPIO2): only LP GPIOs can wake the chip from deep sleep, and `D3`-`D10` are not LP GPIOs on the XIAO.
 
-For battery voltage sensing on XIAO ESP32-C6, route VBAT to your configured ADC pin through a divider (typically 200k/200k, ratio 2:1).  
-If this path is missing, battery reads will stay near 0 V.
+Other defaults: `MONITOR_MEASURE_INTERVAL_S=300`, `MONITOR_ZIGBEE_REJOIN_TIMEOUT_MS=8000`. Adjust pins in `platformio.ini` build flags as needed.
 
 ## Without Zigbee network
 
 If no Zigbee coordinator/network is available yet, firmware will still boot, take a measurement, and print it to serial logs.
-It will retry Zigbee join on subsequent wakeups while continuing local measurement logging.
+After a failed pairing (2 minutes) it sleeps for `MONITOR_UNPAIRED_SLEEP_S` (24 h). Press the reset button to try again immediately.
 
 ## Zigbee behavior
 
@@ -77,8 +95,8 @@ This firmware acts as a Zigbee end device. It measures locally, updates Zigbee a
 1. The device boots and reads BME280 + battery values.
 2. Zigbee starts in end-device mode.
 3. If the node is not already joined, it starts network steering and waits for a coordinator.
-4. After a successful join, ZHA interviews the device and discovers its endpoints.
-5. During battery-powered operation, the node normally sleeps between measurements.
+4. After a successful pairing, ZHA interviews the device and discovers its endpoints. The first report is sent after the interview.
+5. During battery-powered operation, the node sleeps between measurements.
 
 When USB serial is connected, deep sleep is skipped so the device stays awake for development, pairing, and debugging.
 
@@ -91,7 +109,7 @@ When USB serial is connected, deep sleep is skipped so the device stays awake fo
 
 ZHA should normally create entities for temperature, humidity, pressure, battery, and may also expose RSSI / TX power after a fresh interview.
 If endpoint `12` or `13` was added after the device was already paired, re-pair the node so ZHA interviews the new endpoint layout.
-If the device is factory new and pairing to ZHA, it uses maximum Zigbee TX power. For an already joined device, normal boots reuse the learned TX power from previous reconnect attempts, TX power is increased when join or rejoin takes too long, and reduced one step after several successful joins in a row.
+If the device is factory new and pairing to ZHA, it uses maximum Zigbee TX power. For an already joined device the learned TX power is reused. It is increased one step when the coordinator does not confirm a report, and reduced one step after ten confirmed reports in a row.
 
 ## Home Assistant
 
@@ -140,10 +158,12 @@ In ZHA you can inspect them from the device page via cluster management / attrib
 
 If the device does not join as expected, clear its Zigbee state and pair again:
 
-- hold the reset button for about 3 seconds to factory-reset Zigbee NVRAM
-- then start permit-join in Home Assistant again and reboot the device
+- start permit-join in Home Assistant
+- hold the reset button for about 3 seconds; the device wakes up, forgets its network and starts pairing
 
-The reset input is active-low by default on `GPIO_NUM_2`, so a button press should pull the pin to `GND`.
+A short press wakes the device and sends a report immediately.
+
+The reset input is active-low by default on `D2` (`GPIO_NUM_2`), so a button press should pull the pin to `GND`.
 
 ### ZHA troubleshooting
 
@@ -167,20 +187,51 @@ When USB serial is connected, the firmware stays awake and skips deep sleep to m
 ### Sleep behavior
 
 - USB connected: the node stays awake, keeps the serial monitor alive, and publishes periodically
-- battery / standalone mode: the node measures, updates Zigbee, and then enters deep sleep for `MONITOR_MEASURE_INTERVAL_S`
-- after the first successful join, the node can stay awake for `MONITOR_FIRST_JOIN_AWAKE_S` seconds to give ZHA time to finish its initial interview
-- already-paired battery boots use `MONITOR_ZIGBEE_REJOIN_TIMEOUT_MS` before giving up and sleeping again, instead of burning the full first-pair timeout on every failed rejoin
+- when the USB cable is removed, the node goes to sleep after about 10 seconds
+- USB is only detected at power-on or after a button press, not on timer wakeups
+- battery / standalone mode: the node measures every `MONITOR_MEASURE_INTERVAL_S` with the radio off and only starts Zigbee when a report is due
+- after pairing, the node can stay awake for `MONITOR_FIRST_JOIN_AWAKE_S` seconds to give ZHA time to finish its initial interview
+- already-paired battery boots use `MONITOR_ZIGBEE_REJOIN_TIMEOUT_MS` before giving up, and the retry interval doubles up to `MONITOR_RETRY_MAX_INTERVAL_S`
 
 ## Battery power notes
 
-- The BME280 runs in forced mode, so it returns to sleep after each measurement instead of staying in continuous-conversion mode.
-- Full I2C bus scans are disabled during normal boots because they add unnecessary wake time and battery cost. If you need them for bring-up, set `MONITOR_BME280_SCAN_AT_BOOT=1`.
-- The biggest battery cost is time spent awake with the Zigbee radio up. Keep `MONITOR_MEASURE_INTERVAL_S` as high as your use case allows, and keep the rejoin timeout short for already-paired devices.
-- `CORE_DEBUG_LEVEL=3` is useful during bring-up but increases awake CPU time. For a production battery build, lowering log verbosity is worth considering.
+Background, design decisions and remaining hardware checks are in [docs/low-power.md](docs/low-power.md) (Swedish).
+
+A report is sent when at least one of these is true:
+
+| Condition | Setting | Default |
+| --- | --- | --- |
+| Temperature changed | `MONITOR_REPORT_TEMP_DELTA_C` | 0.3 °C |
+| Humidity changed | `MONITOR_REPORT_HUMIDITY_DELTA_PCT` | 2 % |
+| Pressure changed | `MONITOR_REPORT_PRESSURE_DELTA_HPA` | 1 hPa |
+| Heartbeat | `MONITOR_REPORT_HEARTBEAT_S` | 1 h |
+
+Changes are sent at most every `MONITOR_REPORT_MIN_INTERVAL_S` (10 min). Battery, RSSI and TX power follow along every `MONITOR_DIAGNOSTICS_INTERVAL_S` (6 h).
+
+### Estimated consumption
+
+Calculated from the ESP32-C6 datasheet (74 mA receive, 27 mA CPU) and Seeed's 15 µA deep sleep figure, **not measured**. Assumes 0.15 s per measurement and 1.5 s at 80 mA per report.
+
+| Item | mAh per year |
+| --- | --- |
+| Deep sleep, 15 µA | 131 |
+| 200k/200k battery divider, 10 µA | 85 |
+| 288 measurements per day | 118 |
+| 24 reports per day (stable values) | 292 |
+| 144 reports per day (worst case) | 1752 |
+
+That is about 630 mAh per year with stable values and 2100 mAh in the worst case. Allow for self-discharge and unusable capacity as well. The time per report depends on how fast the node rejoins, so measure it with a power profiler before trusting the numbers.
+
+### Hardware
+
+- Replace the 200k/200k battery divider with 1M/1M and add 100 nF from `D0` to GND: 2 µA instead of 10 µA.
+- Use a BME280 board without a power LED. The LED alone draws more than everything else combined.
+- Power the BME280 from 3V3. The regulator on 5 V breakout boards adds its own quiescent current.
+- A weak signal makes rejoining slow, which is what costs the most. Place a router nearby or use an external antenna.
 
 ## Link metrics reporting
 
-Each measurement cycle logs and, when connected, publishes:
+Each diagnostics report publishes:
 
 - `RSSI` from filtered IEEE 802.15.4 frame metadata
 - `LQI` derived from the filtered RSSI value

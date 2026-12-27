@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Arduino.h>
+#include <report_policy.h>
 
 struct ZigbeeReportingConfig {
     uint8_t sensorEndpoint;
@@ -31,9 +32,13 @@ class ZigbeeEnvMonitor {
     ZigbeeEnvMonitor(const ZigbeeReportingConfig &reportingConfig, const ZigbeeJoinConfig &joinConfig);
 
     void addAndConfigureEndpoints();
-    bool beginEndDevice();
+    // Set eraseNetwork to forget the stored network and pair again.
+    bool beginEndDevice(bool eraseNetwork);
     bool waitForNetworkJoin(FactoryResetCheckFn factoryResetCheck);
-    void publishMeasurement();
+    // True when the device had no stored network at boot, i.e. it is being paired now.
+    bool isPairing() const;
+    // Sends the sample and waits until the coordinator has confirmed it. Returns false if it was not confirmed.
+    bool publishMeasurement(const ClimateSample &sample, float batteryVoltage, bool includeDiagnostics);
     void factoryResetNetwork();
     bool isStarted() const;
 
@@ -44,14 +49,12 @@ class ZigbeeEnvMonitor {
   private:
     void configureReporting();
     void applyStartupTxPower();
-    void handleJoinWaitTxPower(uint32_t nowMs);
+    void adaptTxPower(bool reportConfirmed);
     bool setTxPowerDbm(int8_t txPowerDbm, const char *reason);
 
     ZigbeeReportingConfig reportingConfig_;
     ZigbeeJoinConfig joinConfig_;
     uint32_t lastJoinStatusLogMs_;
-    uint32_t lastJoinPowerAdjustmentMs_;
-    bool joinPowerRaisedThisAttempt_;
-    bool reportingConfigured_;
+    bool pairing_;
     bool zigbeeStarted_;
 };
