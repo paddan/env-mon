@@ -1,14 +1,14 @@
 # Låg strömförbrukning: fynd, beslut och nästa steg
 
-Skrivet 2026-12-27. Gäller grenen `worktree-low-power`.
+Skrivet 2026-12-27. Ändringarna finns i `main`.
 
-Målet är att enheten ska gå över 1 år på batteri utan laddning. Enligt beräkningen nedan räcker ett batteri på 2000 mAh eller mer. Firmwaren bygger och logiktesterna går igenom, men **inget är kört på hårdvara och ingen ström är uppmätt**.
+Målet är att enheten ska gå över 1 år på batteri utan laddning. Enligt beräkningen nedan räcker ett batteri på 2000 mAh eller mer. Firmwaren är provkörd på hårdvara och fungerar, men **ingen ström är uppmätt**, så batteritiden är fortfarande en beräkning.
 
 ## Kom igång på en annan dator
 
 ```sh
-git fetch
-git switch worktree-low-power
+git switch main
+git pull
 
 brew install uv                                # uv behövs för att installera PlatformIO
 uv tool install platformio --python 3.13

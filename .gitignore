@@ -10,3 +10,5 @@ managed_components/
 compile_commands.json
 __pycache__/
 *.pyc
+*.sc.bak
+.~*.sc.lock
