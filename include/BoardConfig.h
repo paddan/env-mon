@@ -49,6 +49,11 @@
 #define MONITOR_MEASURE_INTERVAL_S 300
 #endif
 
+// How often the sensor is read and reported while a USB host is connected and the device stays awake.
+#ifndef MONITOR_USB_MEASURE_INTERVAL_S
+#define MONITOR_USB_MEASURE_INTERVAL_S 10
+#endif
+
 // Shortest time between two change-triggered reports. This bounds the worst-case battery drain.
 #ifndef MONITOR_REPORT_MIN_INTERVAL_S
 #define MONITOR_REPORT_MIN_INTERVAL_S 600

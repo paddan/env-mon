@@ -31,7 +31,7 @@ uv tool update-shell     # puts ~/.local/bin on PATH; open a new terminal afterw
 
 ```sh
 pio run -e esp32c6_zigbee_ed         # battery build
-pio run -e esp32c6_zigbee_ed_debug   # verbose logging, 30 s interval, not for battery use
+pio run -e esp32c6_zigbee_ed_debug   # verbose logging, 30 s interval without USB, not for battery use
 pio test -e native                   # host tests
 ```
 
@@ -57,7 +57,7 @@ pio device monitor -b 115200
 - Zigbee custom cluster (`0xFC00`) with TX power attribute (`0x0000`, dBm)
 - Same Zigbee model (`EnvMon`) on every device; units are told apart by IEEE address, which the debug build logs at startup
 - Local serial measurement logging even when Zigbee is not connected
-- Configurable BME280 reporting interval (`MONITOR_MEASURE_INTERVAL_S`)
+- Configurable measurement interval on battery (`MONITOR_MEASURE_INTERVAL_S`) and while connected to a computer over USB (`MONITOR_USB_MEASURE_INTERVAL_S`)
 - Deep sleep between measurements; the radio is only started when a value has changed or a heartbeat is due
 - Short rejoin timeout and a doubling retry interval while the network is unreachable
 - Factory reset of Zigbee NVRAM by holding reset button for ~3 seconds
@@ -82,7 +82,7 @@ Pins are named as printed on the XIAO board.
 - The button is active-low with the internal pull-up, so no external resistor is needed.
   It must stay on `D0`-`D2` (GPIO0-GPIO2): only LP GPIOs can wake the chip from deep sleep, and `D3`-`D10` are not LP GPIOs on the XIAO.
 
-Other defaults: `MONITOR_MEASURE_INTERVAL_S=300`, `MONITOR_ZIGBEE_REJOIN_TIMEOUT_MS=8000`. Adjust pins in `platformio.ini` build flags as needed.
+Other defaults: `MONITOR_MEASURE_INTERVAL_S=300`, `MONITOR_USB_MEASURE_INTERVAL_S=10`, `MONITOR_ZIGBEE_REJOIN_TIMEOUT_MS=8000`. Adjust pins in `platformio.ini` build flags as needed.
 
 ## Without Zigbee network
 
@@ -101,7 +101,7 @@ This firmware acts as a Zigbee end device. It measures locally, updates Zigbee a
 4. After a successful pairing, ZHA interviews the device and discovers its endpoints. The first report is sent after the interview.
 5. During battery-powered operation, the node sleeps between measurements.
 
-When USB serial is connected, deep sleep is skipped so the device stays awake for development, pairing, and debugging.
+When a computer is connected over USB, deep sleep is skipped so the device stays awake for development, pairing, and debugging.
 
 ### Endpoints exposed to Home Assistant
 
@@ -187,13 +187,14 @@ If the device joins the Zigbee network but does not show up as a usable Home Ass
   - `SimpleDescRsp`
 - if pairing still fails, remove any stale EnvMon device entry in ZHA, start `Add device` again, then trigger a Zigbee factory reset on the node and retry
 
-When USB serial is connected, the firmware stays awake and skips deep sleep to make ZHA interview/debugging easier.
+When a computer is connected over USB, the firmware stays awake and skips deep sleep to make ZHA interview/debugging easier.
 
 ### Sleep behavior
 
-- USB connected: the node stays awake, keeps the serial monitor alive, and publishes periodically
+- USB connected to a computer: the node stays awake, keeps the serial monitor alive, and measures and publishes every `MONITOR_USB_MEASURE_INTERVAL_S` (10 s). The serial port does not have to be open
+- chargers and power banks are not detected, because the board has no pin that senses USB power; the node then behaves as on battery
 - when the USB cable is removed, the node goes to sleep after about 10 seconds
-- USB is only detected at power-on or after a button press, not on timer wakeups
+- USB is detected when the radio has been used: at power-on, after a button press, or at the next report (at most `MONITOR_REPORT_HEARTBEAT_S`, 1 h). Press the button after plugging in to switch right away
 - battery / standalone mode: the node measures every `MONITOR_MEASURE_INTERVAL_S` with the radio off and only starts Zigbee when a report is due
 - after pairing, the node can stay awake for `MONITOR_FIRST_JOIN_AWAKE_S` seconds to give ZHA time to finish its initial interview
 - already-paired battery boots use `MONITOR_ZIGBEE_REJOIN_TIMEOUT_MS` before giving up, and the retry interval doubles up to `MONITOR_RETRY_MAX_INTERVAL_S`

@@ -22,7 +22,11 @@ constexpr float TEMPERATURE_MAX_C = 85.0f;
 #if MONITOR_MEASURE_INTERVAL_S < 1
 #error "MONITOR_MEASURE_INTERVAL_S must be >= 1"
 #endif
+#if MONITOR_USB_MEASURE_INTERVAL_S < 1
+#error "MONITOR_USB_MEASURE_INTERVAL_S must be >= 1"
+#endif
 constexpr uint32_t MEASURE_INTERVAL_S = MONITOR_MEASURE_INTERVAL_S;
+constexpr uint32_t USB_MEASURE_INTERVAL_S = MONITOR_USB_MEASURE_INTERVAL_S;
 constexpr uint32_t FIRST_JOIN_AWAKE_S = MONITOR_FIRST_JOIN_AWAKE_S;
 
 constexpr ReportPolicyConfig REPORT_POLICY = {
@@ -84,15 +88,17 @@ bool isResetPressed() {
 #endif
 }
 
-bool isUsbConsoleConnected() {
-    return consoleStarted && static_cast<bool>(Serial);
+// True while a USB host is sending frames, even if no program has opened the serial port. A charger or power bank
+// sends none and cannot be detected.
+bool isUsbHostConnected() {
+    return HWCDC::isPlugged();
 }
 
 bool shouldStayAwake() {
 #if MONITOR_DISABLE_DEEP_SLEEP
     return true;
 #else
-    return isUsbConsoleConnected();
+    return isUsbHostConnected();
 #endif
 }
 
@@ -211,15 +217,6 @@ bool isButtonStillHeldAfterWakeup() {
 }
 
 void enterDeepSleep(uint32_t sleepS) {
-    if (shouldStayAwake()) {
-        ESP_LOGI(TAG, "USB serial connected or deep sleep disabled; continuing periodic measurements");
-        flushLogs();
-        activeModeEnabled = true;
-        lastActiveMeasurementMs = millis();
-        lastStayAwakeMs = lastActiveMeasurementMs;
-        return;
-    }
-
     ESP_LOGI(TAG, "Entering deep sleep for %lu seconds", static_cast<unsigned long>(sleepS));
     flushLogs();
     addElapsedTime(reportState, sleepS + millis() / 1000UL);
@@ -232,6 +229,20 @@ void enterDeepSleep(uint32_t sleepS) {
     }
 
     esp_deep_sleep_start();
+}
+
+// Only call this after the radio has been started: the active mode in loop() publishes but never starts Zigbee.
+void stayAwakeOrSleep(uint32_t sleepS) {
+    if (!shouldStayAwake()) {
+        enterDeepSleep(sleepS);
+        return;
+    }
+
+    ESP_LOGI(TAG, "USB connected or deep sleep disabled; continuing periodic measurements");
+    flushLogs();
+    activeModeEnabled = true;
+    lastActiveMeasurementMs = millis();
+    lastStayAwakeMs = lastActiveMeasurementMs;
 }
 
 bool measureClimate(ClimateSample &sample) {
@@ -331,7 +342,7 @@ void setup() {
     }
 
     const bool includeDiagnostics = !timerWakeup || isDiagnosticsDue(reportState, REPORT_POLICY);
-    enterDeepSleep(runZigbeeCycle(eraseNetwork, sampleValid, sample, includeDiagnostics));
+    stayAwakeOrSleep(runZigbeeCycle(eraseNetwork, sampleValid, sample, includeDiagnostics));
 }
 
 void loop() {
@@ -350,7 +361,8 @@ void loop() {
             return;
         }
 
-        if ((now - lastActiveMeasurementMs) >= (MEASURE_INTERVAL_S * 1000UL)) {
+        const uint32_t intervalS = isUsbHostConnected() ? USB_MEASURE_INTERVAL_S : MEASURE_INTERVAL_S;
+        if ((now - lastActiveMeasurementMs) >= (intervalS * 1000UL)) {
             ClimateSample sample = {};
             if (measureClimate(sample)) {
                 publishAndRecord(sample, readBatteryVoltage(MONITOR_BATTERY_PIN), true);

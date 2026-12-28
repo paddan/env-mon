@@ -17,7 +17,7 @@ uv tool update-shell                           # lägger ~/.local/bin i PATH, ö
 
 pio test -e native                             # logiktester på datorn
 pio run -e esp32c6_zigbee_ed -t upload         # batteribygge
-pio run -e esp32c6_zigbee_ed_debug -t upload   # loggar och mäter var 30:e sekund, inte för batteridrift
+pio run -e esp32c6_zigbee_ed_debug -t upload   # loggar och mäter var 30:e sekund (var 10:e med USB), inte för batteridrift
 ```
 
 PlatformIO måste köra på Python 3.10–3.14. Homebrews `platformio` använde Python 3.15 när detta skrevs och fungerar inte med den låsta plattformen. `uv` måste därför installeras först. `pio system info` visar vilken Python som används.
@@ -55,6 +55,8 @@ En rapport skickas när något av detta gäller:
 Batteri, RSSI och TX-effekt följer med var 6:e timme.
 
 Knappen på `D2` (GPIO2) väcker enheten ur deep sleep. Ett kort tryck skickar en rapport direkt. Håller man den i 3 sekunder glöms nätverket och en ny parkoppling startar.
+
+När enheten är ansluten till en dator via USB sover den inte, utan mäter och rapporterar var 10:e sekund (`MONITOR_USB_MEASURE_INTERVAL_S`). Anslutningen upptäcks vid strömpåslag, knapptryck eller nästa rapport. En laddare eller powerbank upptäcks inte, eftersom kortet saknar en pinne som känner av USB-spänningen.
 
 Alla värden är inställningar i `include/BoardConfig.h` och kan ändras med `build_flags` i `platformio.ini`.
 
