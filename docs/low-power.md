@@ -65,11 +65,11 @@ Antaganden: 0,15 s vid 27 mA per mätning, 1,5 s vid 80 mA per rapport och 15 µ
 | Post | mAh per år |
 | --- | --- |
 | Deep sleep, 15 µA | 131 |
-| Spänningsdelare 200k/200k, cirka 10 µA | 85 |
+| Spänningsdelare 220k/220k, cirka 9 µA | 77 |
 | 288 mätningar per dygn | 118 |
 | 24 rapporter per dygn, stabila värden | 292 |
 | 144 rapporter per dygn, värsta fall | 1752 |
-| **Summa, stabila värden** | **cirka 630** |
+| **Summa, stabila värden** | **cirka 620** |
 | **Summa, värsta fall** | **cirka 2100** |
 
 Den gamla firmwaren hamnar på cirka 50 000 mAh per år, om varje cykel antas ta 2 s vid 80 mA och 0,5 s vid 27 mA.
@@ -87,7 +87,7 @@ Självurladdning och outnyttjad kapacitet ingår inte. 1000 mAh kan räcka vid s
 
 ## Hårdvara
 
-- Byt spänningsdelaren till 1M/1M och sätt 100 nF från `D0` till GND. Det sparar cirka 70 mAh per år. Delningsförhållandet är detsamma, så koden behöver inte ändras.
+- Byt spänningsdelaren från 220k/220k till 1M/1M och sätt 100 nF från `D0` till GND. Det sparar cirka 60 mAh per år. Delningsförhållandet är detsamma, så koden behöver inte ändras.
 - Kontrollera att BME280-kortet saknar strömlysdiod. En sådan drar mer än allt annat tillsammans.
 - Mata BME280 från 3V3, så att en eventuell regulator på kortet inte drar egen ström.
 - Se till att signalen är bra, med en router i närheten eller extern antenn. Andra har sett XIAO ESP32-C6 ta 10–20 s på sig att återansluta.

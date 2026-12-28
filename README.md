@@ -77,7 +77,7 @@ Pins are named as printed on the XIAO board.
 | `BAT+` / `BAT-` pads (underside) | - | Battery | - |
 
 - Keep every wire away from the ceramic antenna at the end opposite the USB connector. `D9` and `D10` are next to `3V3` and `GND`, on the side facing the BME280 in the enclosure, so no sensor wire has to cross the board.
-- Battery divider: `BAT+` -> 200k -> `D0` -> 200k -> `GND` (ratio 2:1, `MONITOR_BATTERY_DIVIDER_RATIO=2.0f`). 1M/1M with 100 nF from `D0` to `GND` draws less; see [Hardware](#hardware).
+- Battery divider: `BAT+` -> 220k -> `D0` -> 220k -> `GND` (ratio 2:1, `MONITOR_BATTERY_DIVIDER_RATIO=2.0f`). 1M/1M with 100 nF from `D0` to `GND` draws less; see [Hardware](#hardware).
   Without the divider, battery reads stay near 0 V.
 - The button is active-low with the internal pull-up, so no external resistor is needed.
   It must stay on `D0`-`D2` (GPIO0-GPIO2): only LP GPIOs can wake the chip from deep sleep, and `D3`-`D10` are not LP GPIOs on the XIAO.
@@ -220,16 +220,16 @@ Calculated from the ESP32-C6 datasheet (74 mA receive, 27 mA CPU) and Seeed's 15
 | Item | mAh per year |
 | --- | --- |
 | Deep sleep, 15 µA | 131 |
-| 200k/200k battery divider, 10 µA | 85 |
+| 220k/220k battery divider, 9 µA | 77 |
 | 288 measurements per day | 118 |
 | 24 reports per day (stable values) | 292 |
 | 144 reports per day (worst case) | 1752 |
 
-That is about 630 mAh per year with stable values and 2100 mAh in the worst case. Allow for self-discharge and unusable capacity as well. The time per report depends on how fast the node rejoins, so measure it with a power profiler before trusting the numbers.
+That is about 620 mAh per year with stable values and 2100 mAh in the worst case. Allow for self-discharge and unusable capacity as well. The time per report depends on how fast the node rejoins, so measure it with a power profiler before trusting the numbers.
 
 ### Hardware
 
-- Replace the 200k/200k battery divider with 1M/1M and add 100 nF from `D0` to GND: 2 µA instead of 10 µA.
+- Replace the 220k/220k battery divider with 1M/1M and add 100 nF from `D0` to GND: 2 µA instead of 9 µA.
 - Use a BME280 board without a power LED. The LED alone draws more than everything else combined.
 - Power the BME280 from 3V3. The regulator on 5 V breakout boards adds its own quiescent current.
 - A weak signal makes rejoining slow, which is what costs the most. Place a router nearby or use an external antenna.
