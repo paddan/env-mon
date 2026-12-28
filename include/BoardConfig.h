@@ -131,6 +131,17 @@
 #define MONITOR_ZIGBEE_TX_POWER_CONFIRMED_REPORT_COUNT 10
 #endif
 
+// Below this signal strength the node always transmits at maximum power.
+#ifndef MONITOR_ZIGBEE_TX_POWER_WEAK_RSSI_DBM
+#define MONITOR_ZIGBEE_TX_POWER_WEAK_RSSI_DBM -75
+#endif
+
+// Lowest link quality (0-255) at which the node joins a parent. The stack's default is 32, which made it ignore a
+// coordinator at -93 dBm (LQI around 10) that it could in fact reach. 0 always lets it try.
+#ifndef MONITOR_ZIGBEE_MIN_JOIN_LQI
+#define MONITOR_ZIGBEE_MIN_JOIN_LQI 0
+#endif
+
 #ifndef MONITOR_ZIGBEE_LINK_METRICS_MAX_AGE_MS
 #define MONITOR_ZIGBEE_LINK_METRICS_MAX_AGE_MS 120000UL
 #endif
@@ -142,5 +153,5 @@
 // Increment this value whenever RTC-persisted state (TX power learning, last reported values) should be
 // invalidated after a firmware update. RTC RAM survives deep sleep but is not cleared on OTA flash.
 #ifndef MONITOR_FIRMWARE_VERSION
-#define MONITOR_FIRMWARE_VERSION 2UL
+#define MONITOR_FIRMWARE_VERSION 3UL
 #endif

@@ -13,8 +13,10 @@
 #include <esp_zigbee_cluster.h>
 #include <esp_zigbee_core.h>
 #include <freertos/FreeRTOS.h>
+#include <esp_zigbee_secur.h>
 #include <math.h>
 #include <new>
+#include <tx_power_policy.h>
 #include <zcl/esp_zigbee_zcl_common.h>
 #include <zcl/esp_zigbee_zcl_diagnostics.h>
 
@@ -44,10 +46,13 @@ constexpr int8_t LQI_RSSI_FLOOR_DBM = -80;
 constexpr int8_t LQI_RSSI_CEILING_DBM = -30;
 constexpr float TX_POWER_MIN_DBM = -40.0f;
 constexpr float TX_POWER_MAX_DBM = 40.0f;
-constexpr int8_t ADAPTIVE_TX_POWER_MIN_DBM = MONITOR_ZIGBEE_TX_POWER_MIN_DBM;
-constexpr int8_t ADAPTIVE_TX_POWER_MAX_DBM = MONITOR_ZIGBEE_TX_POWER_MAX_DBM;
-constexpr int8_t ADAPTIVE_TX_POWER_STEP_DBM = MONITOR_ZIGBEE_TX_POWER_STEP_DBM;
-constexpr uint8_t ADAPTIVE_TX_POWER_CONFIRMED_REPORT_COUNT = MONITOR_ZIGBEE_TX_POWER_CONFIRMED_REPORT_COUNT;
+constexpr TxPowerConfig TX_POWER_POLICY = {
+    .minDbm = MONITOR_ZIGBEE_TX_POWER_MIN_DBM,
+    .maxDbm = MONITOR_ZIGBEE_TX_POWER_MAX_DBM,
+    .stepDbm = MONITOR_ZIGBEE_TX_POWER_STEP_DBM,
+    .confirmedReportCount = MONITOR_ZIGBEE_TX_POWER_CONFIRMED_REPORT_COUNT,
+    .weakRssiDbm = MONITOR_ZIGBEE_TX_POWER_WEAK_RSSI_DBM,
+};
 constexpr uint32_t LINK_METRICS_MAX_AGE_MS = MONITOR_ZIGBEE_LINK_METRICS_MAX_AGE_MS;
 constexpr uint16_t IEEE802154_BROADCAST_SHORT_ADDR = 0xFFFF;
 constexpr uint32_t REPORT_CONFIRM_TIMEOUT_MS = MONITOR_REPORT_CONFIRM_TIMEOUT_MS;
@@ -78,9 +83,7 @@ constexpr uint8_t CONFIRM_PRESSURE = 1U << 2;
 #error "MONITOR_ZIGBEE_REJOIN_TIMEOUT_MS must be >= 1"
 #endif
 
-RTC_DATA_ATTR bool adaptiveTxPowerInitialized = false;
-RTC_DATA_ATTR int8_t adaptivePreferredTxPowerDbm = ADAPTIVE_TX_POWER_MIN_DBM;
-RTC_DATA_ATTR uint8_t adaptiveConfirmedReportCount = 0;
+RTC_DATA_ATTR TxPowerState txPowerState = {};
 
 enum class MacAddressMode : uint8_t {
     None = 0,
@@ -286,27 +289,6 @@ uint8_t deriveLqiFromRssi(int8_t rssiDbm) {
     return static_cast<uint8_t>((offsetDb * 255) / rangeDb);
 }
 
-int8_t clampTxPower(int valueDbm) {
-    if (valueDbm < ADAPTIVE_TX_POWER_MIN_DBM) {
-        return ADAPTIVE_TX_POWER_MIN_DBM;
-    }
-    if (valueDbm > ADAPTIVE_TX_POWER_MAX_DBM) {
-        return ADAPTIVE_TX_POWER_MAX_DBM;
-    }
-    return static_cast<int8_t>(valueDbm);
-}
-
-void initializeAdaptiveTxPowerState() {
-    if (adaptiveTxPowerInitialized) {
-        adaptivePreferredTxPowerDbm = clampTxPower(adaptivePreferredTxPowerDbm);
-        return;
-    }
-
-    adaptivePreferredTxPowerDbm = ADAPTIVE_TX_POWER_MIN_DBM;
-    adaptiveConfirmedReportCount = 0;
-    adaptiveTxPowerInitialized = true;
-}
-
 uint8_t batteryPercentFromVoltage(float voltage) {
     if (!isfinite(voltage)) {
         return 0;
@@ -377,6 +359,14 @@ extern "C" void __wrap_esp_ieee802154_transmit_done(const uint8_t *frame, const 
     }
 
     __real_esp_ieee802154_transmit_done(frame, ack, ack_frame_info);
+}
+
+// The limit has to be set after esp_zb_init() and before the stack starts looking for a parent. Zigbee.begin() does
+// both without a hook in between.
+extern "C" esp_err_t __real_esp_zb_start(bool autostart);
+extern "C" esp_err_t __wrap_esp_zb_start(bool autostart) {
+    esp_zb_secur_network_min_join_lqi_set(MONITOR_ZIGBEE_MIN_JOIN_LQI);
+    return __real_esp_zb_start(autostart);
 }
 
 class ZigbeeTempSensorWithLinkMetrics : public ZigbeeTempSensor {
@@ -567,6 +557,7 @@ bool ZigbeeEnvMonitor::beginEndDevice(bool eraseNetwork) {
     Zigbee.setTimeout(joinConfig_.rejoinTimeoutMs);
     if (!Zigbee.begin(&config, eraseNetwork)) {
         zigbeeStarted_ = false;
+        recordTxJoinFailure(txPowerState, TX_POWER_POLICY);
         return false;
     }
 
@@ -631,9 +622,8 @@ bool ZigbeeEnvMonitor::waitForNetworkJoin(FactoryResetCheckFn factoryResetCheck)
 
     ESP_LOGI(TAG, "Zigbee connected");
     if (pairing_) {
-        // Keep maximum power for the interview, but start from the floor on the next wakeup.
-        adaptiveConfirmedReportCount = 0;
-        adaptivePreferredTxPowerDbm = ADAPTIVE_TX_POWER_MIN_DBM;
+        // A new network says nothing about the old one, so start learning again.
+        txPowerState = {};
     }
     return true;
 }
@@ -701,7 +691,7 @@ bool ZigbeeEnvMonitor::publishMeasurement(const ClimateSample &sample, float bat
     ESP_LOGI(TAG, "Report confirmed=0x%x/0x%x after %lu ms, rssi=%d dBm (%s), txPower=%d dBm, diagnostics=%d",
              confirmedReports.load(), expectedReports, static_cast<unsigned long>(millis() - startMs),
              linkMetrics.rssiDbm, linkMetricsFresh ? "fresh" : "n/a", txPowerDbm, includeDiagnostics);
-    adaptTxPower(confirmed);
+    adaptTxPower(confirmed, txPowerDbm);
     return confirmed;
 }
 
@@ -711,9 +701,7 @@ void ZigbeeEnvMonitor::factoryResetNetwork() {
         return;
     }
 
-    initializeAdaptiveTxPowerState();
-    adaptivePreferredTxPowerDbm = ADAPTIVE_TX_POWER_MIN_DBM;
-    adaptiveConfirmedReportCount = 0;
+    txPowerState = {};
     ESP_LOGW(TAG, "Resetting Zigbee network state and restarting join");
     Zigbee.factoryReset();
 }
@@ -724,42 +712,36 @@ bool ZigbeeEnvMonitor::isStarted() const {
 }
 
 void ZigbeeEnvMonitor::resetAdaptiveTxPowerRtcState() {
-    adaptiveTxPowerInitialized = false;
-    adaptivePreferredTxPowerDbm = ADAPTIVE_TX_POWER_MIN_DBM;
-    adaptiveConfirmedReportCount = 0;
+    txPowerState = {};
 }
 
 void ZigbeeEnvMonitor::applyStartupTxPower() {
-    initializeAdaptiveTxPowerState();
+    const int8_t learnedTxPowerDbm = startupTxPower(txPowerState, TX_POWER_POLICY);
 
     if (!pairing_) {
-        setTxPowerDbm(adaptivePreferredTxPowerDbm, "Using adaptive Zigbee TX power for joined network");
+        setTxPowerDbm(learnedTxPowerDbm, "Using adaptive Zigbee TX power for joined network");
         return;
     }
 
-    setTxPowerDbm(ADAPTIVE_TX_POWER_MAX_DBM, "Using maximum Zigbee TX power for pairing");
+    setTxPowerDbm(TX_POWER_POLICY.maxDbm, "Using maximum Zigbee TX power for pairing");
 }
 
-void ZigbeeEnvMonitor::adaptTxPower(bool reportConfirmed) {
+void ZigbeeEnvMonitor::adaptTxPower(bool reportConfirmed, int8_t currentTxPowerDbm) {
     if (pairing_) {
         return;
     }
-    if (!reportConfirmed) {
-        adaptiveConfirmedReportCount = 0;
-        adaptivePreferredTxPowerDbm = clampTxPower(adaptivePreferredTxPowerDbm + ADAPTIVE_TX_POWER_STEP_DBM);
-        setTxPowerDbm(adaptivePreferredTxPowerDbm, "Report not confirmed; increasing Zigbee TX power");
-        return;
-    }
-    if (adaptivePreferredTxPowerDbm > ADAPTIVE_TX_POWER_MIN_DBM &&
-        ++adaptiveConfirmedReportCount >= ADAPTIVE_TX_POWER_CONFIRMED_REPORT_COUNT) {
-        adaptiveConfirmedReportCount = 0;
-        adaptivePreferredTxPowerDbm = clampTxPower(adaptivePreferredTxPowerDbm - ADAPTIVE_TX_POWER_STEP_DBM);
+    LinkMetricsSample linkMetrics = {};
+    const bool rssiValid = loadFreshLinkMetricsSample(linkMetrics);
+    recordTxResult(txPowerState, reportConfirmed, currentTxPowerDbm, rssiValid, linkMetrics.rssiDbm, TX_POWER_POLICY);
+    // An increase helps right away; a decrease waits for the next start.
+    if (txPowerState.preferredDbm > currentTxPowerDbm) {
+        setTxPowerDbm(txPowerState.preferredDbm, "Weak link or unconfirmed report; increasing Zigbee TX power");
     }
 }
 
 bool ZigbeeEnvMonitor::setTxPowerDbm(int8_t txPowerDbm, const char *reason) {
-    const int8_t requestedTxPowerDbm = clampTxPower(txPowerDbm);
-    int8_t currentTxPowerDbm = ADAPTIVE_TX_POWER_MIN_DBM;
+    const int8_t requestedTxPowerDbm = clampTxPower(txPowerDbm, TX_POWER_POLICY);
+    int8_t currentTxPowerDbm = TX_POWER_POLICY.minDbm;
     esp_zb_get_tx_power(&currentTxPowerDbm);
     if (currentTxPowerDbm == requestedTxPowerDbm) {
         return true;
@@ -768,7 +750,6 @@ bool ZigbeeEnvMonitor::setTxPowerDbm(int8_t txPowerDbm, const char *reason) {
     esp_zb_set_tx_power(requestedTxPowerDbm);
     int8_t appliedTxPowerDbm = requestedTxPowerDbm;
     esp_zb_get_tx_power(&appliedTxPowerDbm);
-    adaptivePreferredTxPowerDbm = clampTxPower(appliedTxPowerDbm);
     ESP_LOGI(TAG, "%s: %d dBm", reason, appliedTxPowerDbm);
     return appliedTxPowerDbm == requestedTxPowerDbm;
 }

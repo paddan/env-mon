@@ -1,5 +1,6 @@
 #include <bme280_compensation.h>
 #include <report_policy.h>
+#include <tx_power_policy.h>
 #include <unity.h>
 
 namespace {
@@ -13,6 +14,15 @@ constexpr ReportPolicyConfig CONFIG = {
     .humidityDeltaPct = 2.0f,
     .pressureDeltaHpa = 1.0f,
 };
+constexpr TxPowerConfig TX_CONFIG = {
+    .minDbm = 8,
+    .maxDbm = 20,
+    .stepDbm = 4,
+    .confirmedReportCount = 10,
+    .weakRssiDbm = -75,
+};
+constexpr int8_t STRONG_RSSI_DBM = -60;
+constexpr int8_t WEAK_RSSI_DBM = -93;
 constexpr ClimateSample BASE = {21.0f, 40.0f, 1010.0f};
 
 ReportState reported(uint32_t ageS) {
@@ -20,6 +30,16 @@ ReportState reported(uint32_t ageS) {
     recordReportSuccess(state, BASE, true);
     addElapsedTime(state, ageS);
     return state;
+}
+
+TxPowerState txPower(int8_t preferredDbm) {
+    return {.initialized = true, .preferredDbm = preferredDbm, .confirmedReports = 0};
+}
+
+void confirmReports(TxPowerState &state, int count, int8_t rssiDbm) {
+    for (int i = 0; i < count; i++) {
+        recordTxResult(state, true, state.preferredDbm, true, rssiDbm, TX_CONFIG);
+    }
 }
 
 // Bosch datasheet example values for temperature and pressure; typical humidity trimming values.
@@ -141,6 +161,61 @@ void test_bme280_calibration_parsing() {
     TEST_ASSERT_EQUAL(-1, c.h6);
 }
 
+void test_tx_power_starts_at_maximum() {
+    TxPowerState state = {};
+    TEST_ASSERT_EQUAL_INT8(20, startupTxPower(state, TX_CONFIG));
+}
+
+void test_tx_power_keeps_learned_value_at_startup() {
+    TxPowerState state = txPower(12);
+    TEST_ASSERT_EQUAL_INT8(12, startupTxPower(state, TX_CONFIG));
+}
+
+void test_unconfirmed_report_raises_tx_power_one_step() {
+    TxPowerState state = txPower(8);
+    recordTxResult(state, false, 8, true, STRONG_RSSI_DBM, TX_CONFIG);
+    TEST_ASSERT_EQUAL_INT8(12, state.preferredDbm);
+}
+
+// The stack rejoins at 20 dBm, so the power in use can be higher than the learned one.
+void test_unconfirmed_report_never_lowers_the_power_in_use() {
+    TxPowerState state = txPower(8);
+    recordTxResult(state, false, 20, true, STRONG_RSSI_DBM, TX_CONFIG);
+    TEST_ASSERT_EQUAL_INT8(20, state.preferredDbm);
+}
+
+void test_strong_link_lowers_tx_power_after_ten_confirmed_reports() {
+    TxPowerState state = txPower(20);
+    confirmReports(state, 9, STRONG_RSSI_DBM);
+    TEST_ASSERT_EQUAL_INT8(20, state.preferredDbm);
+    confirmReports(state, 1, STRONG_RSSI_DBM);
+    TEST_ASSERT_EQUAL_INT8(16, state.preferredDbm);
+    confirmReports(state, 100, STRONG_RSSI_DBM);
+    TEST_ASSERT_EQUAL_INT8(8, state.preferredDbm);
+}
+
+void test_weak_link_uses_maximum_tx_power_even_when_confirmed() {
+    TxPowerState state = txPower(8);
+    confirmReports(state, 1, WEAK_RSSI_DBM);
+    TEST_ASSERT_EQUAL_INT8(20, state.preferredDbm);
+    confirmReports(state, 100, WEAK_RSSI_DBM);
+    TEST_ASSERT_EQUAL_INT8(20, state.preferredDbm);
+}
+
+void test_unknown_signal_strength_does_not_lower_tx_power() {
+    TxPowerState state = txPower(16);
+    for (int i = 0; i < 20; i++) {
+        recordTxResult(state, true, 16, false, 0, TX_CONFIG);
+    }
+    TEST_ASSERT_EQUAL_INT8(16, state.preferredDbm);
+}
+
+void test_failed_join_selects_maximum_tx_power() {
+    TxPowerState state = txPower(8);
+    recordTxJoinFailure(state, TX_CONFIG);
+    TEST_ASSERT_EQUAL_INT8(20, startupTxPower(state, TX_CONFIG));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_first_report_is_due_with_diagnostics);
@@ -153,5 +228,13 @@ int main() {
     RUN_TEST(test_bme280_datasheet_example);
     RUN_TEST(test_bme280_humidity_matches_reference);
     RUN_TEST(test_bme280_calibration_parsing);
+    RUN_TEST(test_tx_power_starts_at_maximum);
+    RUN_TEST(test_tx_power_keeps_learned_value_at_startup);
+    RUN_TEST(test_unconfirmed_report_raises_tx_power_one_step);
+    RUN_TEST(test_unconfirmed_report_never_lowers_the_power_in_use);
+    RUN_TEST(test_strong_link_lowers_tx_power_after_ten_confirmed_reports);
+    RUN_TEST(test_weak_link_uses_maximum_tx_power_even_when_confirmed);
+    RUN_TEST(test_unknown_signal_strength_does_not_lower_tx_power);
+    RUN_TEST(test_failed_join_selects_maximum_tx_power);
     return UNITY_END();
 }

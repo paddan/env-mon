@@ -9,6 +9,7 @@ ESP32-C6 Zigbee end-device firmware for EnvMon using a BME280 sensor.
 - `lib/bme280-sensor/` minimal forced-mode BME280 driver
 - `lib/bme280-compensation/` Bosch compensation formulas (host-testable)
 - `lib/report-policy/` decides when the radio is started (host-testable)
+- `lib/tx-power-policy/` decides the Zigbee transmit power (host-testable)
 - `lib/battery-sensor/` battery voltage sampling helper
 - `lib/zigbee-env-monitor/` Zigbee endpoints, join flow, and reporting orchestration
 - `zigbee.csv` partition layout tuned for Zigbee storage + coredump
@@ -112,7 +113,9 @@ When a computer is connected over USB, deep sleep is skipped so the device stays
 
 ZHA should normally create entities for temperature, humidity, pressure, battery, and may also expose RSSI / TX power after a fresh interview.
 If endpoint `12` or `13` was added after the device was already paired, re-pair the node so ZHA interviews the new endpoint layout.
-If the device is factory new and pairing to ZHA, it uses maximum Zigbee TX power. For an already joined device the learned TX power is reused. It is increased one step when the coordinator does not confirm a report, and reduced one step after ten confirmed reports in a row.
+If the device is factory new and pairing to ZHA, it uses maximum Zigbee TX power. For an already joined device the learned TX power is reused. It starts at maximum, is increased one step when the coordinator does not confirm a report, and reduced one step after ten confirmed reports in a row. When the signal is weaker than `MONITOR_ZIGBEE_TX_POWER_WEAK_RSSI_DBM` (-75 dBm) or the network could not be reached, maximum power is used.
+
+The Zigbee stack normally refuses a parent with a link quality below 32. `MONITOR_ZIGBEE_MIN_JOIN_LQI` (0) removes that limit, because the node can still get its reports through at around -90 dBm. There is little margin at that level, so a mains-powered Zigbee router nearby is still the better solution.
 
 ## Home Assistant
 

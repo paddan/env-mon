@@ -49,7 +49,7 @@ class ZigbeeEnvMonitor {
   private:
     void configureReporting();
     void applyStartupTxPower();
-    void adaptTxPower(bool reportConfirmed);
+    void adaptTxPower(bool reportConfirmed, int8_t currentTxPowerDbm);
     bool setTxPowerDbm(int8_t txPowerDbm, const char *reason);
 
     ZigbeeReportingConfig reportingConfig_;

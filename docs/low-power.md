@@ -32,7 +32,7 @@ Fynden kommer från genomläsning av projektets kod och av Arduinos Zigbee-bibli
 | `Zigbee.begin()` väntar själv på återanslutning. Den fick 120 s som timeout, så gränsen på 15 s användes aldrig | Timeouten på 8 s skickas till `Zigbee.begin()` |
 | Ett nät som var borta gav nya försök varje cykel | Väntan mellan försöken dubblas, upp till 1 timme |
 | Enheten somnade direkt efter att attributen satts, utan att veta om något skickats | Explicita rapporter. Enheten somnar när koordinatorn har kvitterat, eller efter 1,5 s |
-| TX-effekten skulle höjas vid långsam anslutning, men den koden nåddes aldrig vid återanslutning | Effekten höjs när en rapport inte kvitteras och sänks efter tio kvitterade i rad |
+| TX-effekten skulle höjas vid långsam anslutning, men den koden nåddes aldrig vid återanslutning | Effekten börjar på max, höjs när en rapport inte kvitteras och sänks efter tio kvitterade i rad om signalen är starkare än -75 dBm |
 | Efter USB-anslutning till en dator stannade enheten vaken för alltid, även utan kabel | Den somnar cirka 10 s efter att kabeln dragits ur |
 | Adafruits BME280-bibliotek har över 100 ms fasta väntetider vid varje start | Egen drivrutin med kalibreringen i RTC-minnet. En mätning tar cirka 10 ms |
 | Seriekonsol och 200 ms väntan vid varje väckning | Konsolen startar bara vid strömpåslag och knapptryck |
@@ -84,6 +84,7 @@ Självurladdning och outnyttjad kapacitet ingår inte. 1000 mAh kan räcka vid s
 
 - **Deep sleep i stället för light sleep.** Det förkompilerade Arduino-SDK:t har `CONFIG_PM_ENABLE` avstängt, så stacken kan inte ligga kvar på nätet i automatisk light sleep. Det skulle kräva ett eget SDK-bygge.
 - **Lägsta TX-effekt är 8 dBm, inte 0.** Sändning tar några millisekunder per rapport. En förlorad ram kan kosta en sekunds mottagning vid 74 mA, vilket är betydligt dyrare.
+- **Stackens gräns för länkkvalitet är borttagen** (`MONITOR_ZIGBEE_MIN_JOIN_LQI` = 0, normalt 32). Uppmätt 2026-12-28 på nedervåningen: koordinatorn hördes på cirka -93 dBm med LQI runt 10, och enheten försökte aldrig ansluta. Utan gränsen anslöt den på 2,7 s och 7 av 8 rapporter kvitterades. Marginalen är liten, så en router i närheten behövs fortfarande.
 - **`rx_on_when_idle` är oförändrat**, precis som i Espressifs eget exempel för deep sleep. Att stänga av det kan spara mer, men kan också fördröja kvittenserna och måste provas på hårdvara.
 - **Plattformen är låst till 3.3.7**, versionen som var aktuell när koden senast ändrades. En flytt till 4.x kräver att Zigbee-koden skrivs om.
 

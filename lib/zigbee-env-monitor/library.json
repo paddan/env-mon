@@ -11,6 +11,9 @@
     },
     {
       "name": "report-policy"
+    },
+    {
+      "name": "tx-power-policy"
     }
   ]
 }
