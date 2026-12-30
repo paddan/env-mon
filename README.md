@@ -116,6 +116,29 @@ The likely cause is the UniFi setting **Multicast to Unicast**. Turn it off for 
 
 Pairing can work despite the losses, so try again if it fails.
 
+### Values stop arriving over Thread
+
+On battery, EnvMon can stay silent for almost an hour when the readings are stable. If nothing arrives for longer than that, check whether the Thread network has split. Border routers that share a network name but have lost contact with each other form separate partitions, and a device can end up behind a router that Home Assistant cannot reach.
+
+List the border routers from a Mac, and then look up each one:
+
+```sh
+dns-sd -B _meshcop._udp local
+dns-sd -L "<border router name>" _meshcop._udp local
+```
+
+Compare the `nn` (network name), `xp` (extended PAN ID) and `pt` (partition ID) values. If `nn` and `xp` match but `pt` differs, the network has split.
+
+This happened on 2026-12-30 with a Nanoleaf Shapes panel and an OpenThread border router. The panel did not answer direct IPv6 packets, while the other router and a device behind it did. After the panel was unplugged and RESET was pressed once on EnvMon, the board joined through the other router and values arrived again without a new pairing. The restart may have helped too. Others have [reported the same problem](https://community.home-assistant.io/t/nano-leaf-border-router-death/781063) with Shapes panels.
+
+To fix it:
+
+1. Unplug the border router that does not work and wait two minutes.
+2. Press RESET **once** on EnvMon. Three presses clear the pairing.
+3. If no values arrive, the board may be out of range of the remaining router. Move the router closer or add a mains-powered Thread device in between.
+
+Before plugging in a Nanoleaf panel again, look for a Thread setting in the Nanoleaf app, or reset the panel and do not enable Thread. Neither has been tested here. Moving the panel to a guest network may not help, because it can still reach EnvMon by radio.
+
 ### Print a Matter label
 
 Both Thread environments automatically create `labels/EnvMon-<serial>.pdf` after a successful USB **Upload** in PlatformIO or `pio run -t upload` with the selected Thread environment. Keep the board connected until the path appears. The first run uses `uv` to install the PDF dependencies. If multiple boards are connected, specify `--upload-port`. An unchanged PDF is left in place. Builds and Zigbee uploads skip this step.
