@@ -102,11 +102,19 @@ ping6 -c 10 <phone IPv6 address>
 
 On USB, the serial monitor shows `Msg Retransmission ... failure` and `CASESession timed out while waiting for a response` after EnvMon has joined Thread.
 
-The cause is not confirmed. The main suspect is IGMP/MLD snooping: without a device that regularly asks who wants multicast, the network can forget the phone until it reconnects. With IGMP Snooping turned off in UniFi, pairing on battery worked without restarting Wi-Fi right before. This does not prove that snooping was the cause, because Wi-Fi had been restarted about ten minutes earlier. Leave snooping on if you have multicast IPTV on the same network.
+The likely cause is the UniFi setting **Multicast to Unicast**. Turn it off for the phone's Wi-Fi network. The phone was on 5 GHz with the screen on, and 90 packets of each type were sent:
 
-Losing some multicast is not the same problem. With snooping off and the screen on, between 5 of 40 and 25 of 60 multicast packets reached the phone. Three other devices with private Wi-Fi addresses lost about as many, while 13 devices received almost all of them. Power saving in mobile devices is a likely reason. Pairing worked despite these losses, so look for a phone that does not answer over IPv6 at all.
+| Packets that reached the phone | Setting on | Setting off | Off, 14 minutes later |
+|---|---|---|---|
+| IPv6 multicast to the phone | 13 | 79 | 79 |
+| IPv4 broadcast | 11 | 76 | 78 |
 
-Restart Wi-Fi before pairing even with snooping turned off.
+- The test has not been repeated with the setting turned back on, and pairing has not been tested since the change. The phone probably reconnected to Wi-Fi when the setting changed. An earlier Wi-Fi restart on its own did not stop the losses.
+- With normal phone use between the tests, as little as 35 % arrived. [Power saving on Wi-Fi](https://www.rfc-editor.org/rfc/rfc9119#section-3.1.4) is a likely reason, so keep the screen on while pairing.
+- IGMP Snooping was off and Proxy ARP was on in all three tests. Snooping does not explain the losses, because it never filters broadcast.
+- The [DTIM period](https://help.ui.com/hc/en-us/articles/32065480092951) was left at the UniFi default, which is 3 on 5 GHz.
+
+Pairing can work despite the losses, so try again if it fails.
 
 ### Print a Matter label
 
