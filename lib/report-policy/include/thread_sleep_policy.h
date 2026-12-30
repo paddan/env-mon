@@ -35,8 +35,9 @@ struct ThreadTimeouts {
 
 struct ThreadStatus {
     bool paired;
-    bool commissioning;  // window open or pairing in progress
-    bool reportsSettled; // subscriptions are active and nothing is waiting to be sent
+    bool commissioning;        // window open or pairing in progress
+    bool pairing;              // a controller is pairing right now
+    bool reportsSettled;       // subscriptions are active and nothing is waiting to be sent
     bool awaitingSubscription; // a newly paired controller has not subscribed yet
     bool buttonPressed;
 };
@@ -44,6 +45,7 @@ struct ThreadStatus {
 struct ThreadAwakeState {
     bool paired;
     bool commissioning;
+    bool pairing;
     bool awaitingSubscription;
     bool settled;
     uint32_t awakeSinceMs;
@@ -64,16 +66,18 @@ inline ThreadAction nextThreadAction(ThreadAwakeState &state, const ThreadStatus
     // unpaired board does not extend the join timeout.
     const bool phaseChanged = status.commissioning != state.commissioning ||
                               status.awaitingSubscription != state.awaitingSubscription;
-    if (status.paired != state.paired || (status.paired && phaseChanged)) {
+    if (status.paired != state.paired || status.pairing != state.pairing || (status.paired && phaseChanged)) {
         restartThreadDeadline(state, nowMs);
     }
     state.paired = status.paired;
     state.commissioning = status.commissioning;
+    state.pairing = status.pairing;
     state.awaitingSubscription = status.awaitingSubscription;
     const uint32_t awakeMs = nowMs - state.awakeSinceMs;
     if (!status.paired || status.commissioning) {
         state.settled = false;
-        return awakeMs >= timeouts.joinMs ? ThreadAction::GiveUpPairing : ThreadAction::Wait;
+        // Matter ends a stalled attempt itself, so it is safe to wait for one in progress.
+        return !status.pairing && awakeMs >= timeouts.joinMs ? ThreadAction::GiveUpPairing : ThreadAction::Wait;
     }
     if (!status.reportsSettled || status.awaitingSubscription) {
         state.settled = false;

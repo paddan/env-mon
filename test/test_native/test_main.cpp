@@ -276,6 +276,23 @@ void test_thread_window_opened_late_gets_the_full_join_timeout() {
     assertAction(ThreadAction::GiveUpPairing, state, {.paired = true, .commissioning = true}, 205000);
 }
 
+void test_thread_does_not_sleep_during_a_pairing_attempt() {
+    ThreadAwakeState state = {};
+    assertAction(ThreadAction::Wait, state, {.commissioning = true}, 170000);
+    assertAction(ThreadAction::Wait, state, {.commissioning = true, .pairing = true}, 171000);
+    assertAction(ThreadAction::Wait, state, {.commissioning = true, .pairing = true}, 180000);
+    assertAction(ThreadAction::Wait, state, {.commissioning = true, .pairing = true}, 400000);
+}
+
+// Phones retry on their own, so a failed attempt must not put the board to sleep for a day right away.
+void test_thread_failed_pairing_leaves_time_for_another_attempt() {
+    ThreadAwakeState state = {.commissioning = true, .pairing = true};
+    assertAction(ThreadAction::Wait, state, {.commissioning = true, .pairing = true}, 239000);
+    assertAction(ThreadAction::Wait, state, {.commissioning = true}, 240000);
+    assertAction(ThreadAction::Wait, state, {.commissioning = true}, 419999);
+    assertAction(ThreadAction::GiveUpPairing, state, {.commissioning = true}, 420000);
+}
+
 void test_thread_closed_window_does_not_keep_an_unpaired_board_awake() {
     ThreadAwakeState state = {};
     assertAction(ThreadAction::Wait, state, {.commissioning = true}, 170000);
@@ -459,6 +476,8 @@ int main() {
     RUN_TEST(test_thread_retries_later_when_a_new_controller_never_subscribes);
     RUN_TEST(test_thread_waits_for_a_new_controller_when_another_is_up_to_date);
     RUN_TEST(test_thread_window_opened_late_gets_the_full_join_timeout);
+    RUN_TEST(test_thread_does_not_sleep_during_a_pairing_attempt);
+    RUN_TEST(test_thread_failed_pairing_leaves_time_for_another_attempt);
     RUN_TEST(test_thread_closed_window_does_not_keep_an_unpaired_board_awake);
     RUN_TEST(test_thread_deadline_starts_when_usb_is_unplugged);
     RUN_TEST(test_thread_deadline_survives_millis_wraparound);

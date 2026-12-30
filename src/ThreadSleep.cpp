@@ -271,8 +271,8 @@ void poll(const ClimateSample &sample, bool buttonPressed) {
         esp_matter::lock::ScopedChipStackLock lock(portMAX_DELAY);
         auto &server = chip::Server::GetInstance();
         status.paired = Matter.isDeviceCommissioned();
-        status.commissioning = server.GetCommissioningWindowManager().IsCommissioningWindowOpen() ||
-                               !server.GetFailSafeContext().IsFailSafeFullyDisarmed();
+        status.pairing = !server.GetFailSafeContext().IsFailSafeFullyDisarmed();
+        status.commissioning = status.pairing || server.GetCommissioningWindowManager().IsCommissioningWindowOpen();
         status.awaitingSubscription = newFabric.awaitingSubscription();
         if (status.paired && !status.commissioning && Matter.isThreadConnected()) {
             interval = settledInterval();

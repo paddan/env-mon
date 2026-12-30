@@ -301,7 +301,8 @@ void setup() {
         ESP.restart();
         return;
     }
-    if (resetPairing && Matter.isDeviceCommissioned()) {
+    // Removing the device in Home Assistant can leave the Thread credentials behind, so clear an unpaired board too.
+    if (resetPairing) {
         Serial.println("RESET pressed three times. Forgetting Matter and Thread credentials");
         Matter.decommission();
         return;

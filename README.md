@@ -73,16 +73,40 @@ Close the monitor before uploading or printing a label, because only one program
 
 1. Set up the [Matter integration](https://www.home-assistant.io/integrations/matter/) and a [Thread border router](https://www.home-assistant.io/integrations/thread/). Sync the intended Thread network credentials to the phone running the Home Assistant Companion app. Enable Bluetooth and stay near EnvMon.
 2. After uploading either Thread build, print the [device label](#print-a-matter-label) once. A valid BME280 reading is required before Matter starts. On battery, press RESET once to wake an unpaired board and start pairing within three minutes.
-3. On [iPhone](https://www.home-assistant.io/integrations/matter/), open **Settings → Connectivity → Matter → Add device** and select **No, it's new**. Scan the printed QR code or use **More options** to enter the manual code. Confirm the uncertified accessory warning only for a board you trust. Choose a unique name and room in Home Assistant.
-4. Verify temperature, relative humidity and pressure in Home Assistant. The Power Source endpoint provides voltage and a linear LiPo charge estimate with a battery divider. The estimate assumes 3.0–4.2 V. The Zigbee RSSI and TX power entities are specific to ZHA.
+3. Turn Wi-Fi off and on again on the phone right before pairing, and keep the screen on until it is done. This avoids a [known IPv6 problem](#pairing-stops-after-bluetooth).
+4. On [iPhone](https://www.home-assistant.io/integrations/matter/), open **Settings → Connectivity → Matter → Add device** and select **No, it's new**. Scan the printed QR code or use **More options** to enter the manual code. Confirm the uncertified accessory warning only for a board you trust. Choose a unique name and room in Home Assistant.
+5. Verify temperature, relative humidity and pressure in Home Assistant. The Power Source endpoint provides voltage and a linear LiPo charge estimate with a battery divider. The estimate assumes 3.0–4.2 V. The Zigbee RSSI and TX power entities are specific to ZHA.
 
 This development build uses a test attestation certificate. The local Matter.js server accepts development certificates permanently (`ENABLE_TEST_NET_DCL=true`) and keeps Matter OTA enabled. These settings apply to the entire server, including possible test updates. No server changes are needed for additional boards. Keep pairing codes and Thread credentials out of this repository.
 
-Press and release the built-in **RESET** button once for a normal reboot. To clear an old pairing, press and release **RESET three times**, pressing again as soon as the onboard LED flashes after each of the first two presses. Each flash means the count has been saved. Pressing again before the flash can interrupt startup too soon. After restart the onboard LED flashes once per second while the commissioning window is open or pairing is in progress. Scan the existing label. The flashes stop after commissioning, timeout or sleep. If an unpaired board times out, press RESET once to try again. This removes all Matter fabrics and Thread credentials on the device. Remove the old entry in Home Assistant before pairing again.
+Press and release the built-in **RESET** button once for a normal reboot. To clear an old pairing, press and release **RESET three times**, pressing again as soon as the onboard LED flashes after each of the first two presses. Each flash means the count has been saved. Pressing again before the flash can interrupt startup too soon. After restart the onboard LED flashes once per second while the commissioning window is open or pairing is in progress. Scan the existing label. The flashes stop after commissioning, timeout or sleep. If an unpaired board times out, press RESET once to try again. This removes all Matter fabrics and Thread credentials on the device. Remove the old entry in Home Assistant before pairing again. That alone can leave credentials on the device, so press RESET three times as well.
 
 The XIAO can report RESET and applying power identically. Rapid power cycling can therefore trigger the same sequence. The first two starts each leave a counter in NVS for 2.5 seconds before normal startup. Removing power during that window can leave an unfinished count until the next start. Let the board run for at least five seconds after installing a battery before starting a new sequence. Timer wakeups skip the counter and delay.
 
 If fitted, a short press on D2 takes another sample. Hold D2 for 3 seconds to reset Matter and start over. The always-on Thread build updates the local sensor attributes every 10 seconds with a USB host and every 300 seconds otherwise. Matter subscriptions determine when the controller receives changes.
+
+### Pairing stops after Bluetooth
+
+If the phone waits for several minutes and then fails, the rest of the network may be unable to reach the phone over IPv6. **Turn Wi-Fi off and on again on the phone**, stay on the same network, press RESET once on EnvMon and pair again right away.
+
+Bluetooth only covers the first part of the pairing. The phone then contacts EnvMon through the border router, and the replies come back over IPv6. To deliver them, the border router must find the phone with an IPv6 multicast (neighbor discovery). If that multicast never reaches the phone, the replies are lost even though IPv4 and everything else on the phone works.
+
+This happened on 2026-12-30 with an iPhone on UniFi Wi-Fi. The phone answered every IPv4 ping but no IPv6 ping until its Wi-Fi was restarted. Pairing then took about 40 seconds.
+
+To check the phone, find its IPv6 address under **Settings → Wi-Fi → (i)** and ping it from a Mac on the same network. No reply over IPv6 while IPv4 works points to this problem.
+
+```sh
+ping -c 10 <phone IPv4 address>
+ping6 -c 10 <phone IPv6 address>
+```
+
+On USB, the serial monitor shows `Msg Retransmission ... failure` and `CASESession timed out while waiting for a response` after EnvMon has joined Thread.
+
+The cause is not confirmed. The main suspect is IGMP/MLD snooping: without a device that regularly asks who wants multicast, the network can forget the phone until it reconnects. With IGMP Snooping turned off in UniFi, pairing on battery worked without restarting Wi-Fi right before. This does not prove that snooping was the cause, because Wi-Fi had been restarted about ten minutes earlier. Leave snooping on if you have multicast IPTV on the same network.
+
+Losing some multicast is not the same problem. With snooping off and the screen on, between 5 of 40 and 25 of 60 multicast packets reached the phone. Three other devices with private Wi-Fi addresses lost about as many, while 13 devices received almost all of them. Power saving in mobile devices is a likely reason. Pairing worked despite these losses, so look for a phone that does not answer over IPv6 at all.
+
+Restart Wi-Fi before pairing even with snooping turned off.
 
 ### Print a Matter label
 
@@ -103,7 +127,7 @@ The board generates a random setup PIN once and stores it in a separate NVS part
 The `esp32c6_matter_thread_battery` build is experimental. You can pair it on battery using the printed label. After pairing it stays awake for up to three minutes until the new controller has subscribed. A computer keeps it awake, so unplug the data cable to test battery operation. A USB charger or power bank also allows sleep. D2 wakes the board immediately.
 
 - On battery, EnvMon measures every 5 minutes. With stable readings it goes straight back to deep sleep. Changes use the [same thresholds as Zigbee](#zigbee-battery-power-notes), with a 10-minute minimum between change reports.
-- When a report is due, the board starts Thread as an end device. Matter attempts to resume saved subscriptions. The board waits for active subscriptions and a quiet reporting queue before sleeping. Controllers that have never subscribed are ignored. If reporting stalls, the default timeout is 30 seconds. Failed attempts back off from 5 minutes to 1 hour. An unpaired board sleeps for 24 hours after 3 minutes without commissioning.
+- When a report is due, the board starts Thread as an end device. Matter attempts to resume saved subscriptions. The board waits for active subscriptions and a quiet reporting queue before sleeping. Controllers that have never subscribed are ignored. If reporting stalls, the default timeout is 30 seconds. Failed attempts back off from 5 minutes to 1 hour. An unpaired board sleeps for 24 hours after 3 minutes without commissioning. It never sleeps during a pairing attempt, and a failed attempt gives it another 3 minutes.
 - For new subscriptions EnvMon requests a maximum reporting interval of one hour. It wakes early to allow for reconnection. An existing subscription with a shorter interval can cause more frequent radio wakeups.
 - During deep sleep the device cannot answer reads. The SDK has subscription persistence enabled and no Matter ICD server. [Deep sleep resets the working state](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c6/api-reference/system/sleep_modes.html) and [Matter reconnection costs energy](https://github.com/espressif/esp-matter/discussions/1349). The battery build caches the most recent subscriber’s IPv6 address and port in NVS to speed up discovery after wake. Matter still authenticates the controller. An address change or controller restart may interrupt reporting until a new subscription is established. If needed, keep the board awake over USB and reload the Matter connection. Battery life has yet to be measured.
 
