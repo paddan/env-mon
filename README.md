@@ -137,7 +137,14 @@ To fix it:
 2. Press RESET **once** on EnvMon. Three presses clear the pairing.
 3. If no values arrive, the board may be out of range of the remaining router. Move the router closer or add a mains-powered Thread device in between.
 
-Before plugging in a Nanoleaf panel again, look for a Thread setting in the Nanoleaf app, or reset the panel and do not enable Thread. Neither has been tested here. Moving the panel to a guest network may not help, because it can still reach EnvMon by radio.
+A Nanoleaf Shapes panel rejoins the same Thread network when it gets power again, and the Nanoleaf app had no setting to turn Thread off. To use the panel without Thread:
+
+1. Remove it from the Nanoleaf app and Apple Home.
+2. With the panel powered on, hold **Power** and **+** for 10 seconds until the controller LEDs flash quickly.
+3. Do not add it to the Nanoleaf app or Apple Home again, because it may get the Thread credentials back. Use the [Nanoleaf integration](https://www.home-assistant.io/integrations/nanoleaf/) in Home Assistant instead.
+4. Run `dns-sd -B _meshcop._udp local` again and check that the panel is no longer listed.
+
+This worked on 2026-12-30, and the panel kept its Wi-Fi connection. It has not been tested for longer. Another user reports that a reset panel became a border router again after some days, so check again if values stop. Moving the panel to a guest network may not help, because it can still reach EnvMon by radio.
 
 ### Print a Matter label
 
