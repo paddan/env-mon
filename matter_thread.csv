@@ -1,0 +1,7 @@
+# Keep the Zigbee NVS and zb_storage regions untouched when switching builds.
+# Name,     Type, SubType, Offset,   Size,    Flags
+otadata,    data, ota,     0xe000,   0x2000,
+app0,       app,  ota_0,   0x10000,  0x3AD000,
+label,      data, nvs,     0x3BD000, 0x3000,
+nvs,        data, nvs,     0x3C0000, 0x2B000,
+coredump,   data, coredump,0x3F0000, 0x10000,

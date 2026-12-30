@@ -1,0 +1,88 @@
+#pragma once
+
+#include "report_policy.h"
+#include <algorithm>
+
+// Leave time to reattach and resume CASE before the negotiated subscription expires, plus 1 % because an RC oscillator
+// times deep sleep.
+// Existing subscriptions can have shorter intervals than newly negotiated ones.
+inline uint32_t threadRefreshIntervalS(uint32_t maxIntervalS, uint32_t timeoutS, uint32_t heartbeatS) {
+    const uint32_t reserve = std::min(maxIntervalS / 2, timeoutS + 5 + maxIntervalS / 100);
+    const uint32_t limit = maxIntervalS - reserve;
+    return std::min(limit, heartbeatS);
+}
+
+// Return zero to start Thread now. Cap even a normal five-minute sleep at the refresh deadline.
+inline uint32_t threadIdleSleepS(const ReportState &state, const ClimateSample &sample, const ReportPolicyConfig &config,
+                                 uint32_t refreshS) {
+    if (state.reportAgeS >= refreshS || isReportDue(state, sample, config)) {
+        return 0;
+    }
+    const uint32_t remainingS = refreshS - state.reportAgeS;
+    return std::min(remainingS, config.measureIntervalS);
+}
+
+// An idle wakeup lasts well under a second. Rounding down would never count it.
+inline uint32_t secondsRoundedUp(uint32_t ms) {
+    return ms / 1000 + (ms % 1000 != 0);
+}
+
+struct ThreadTimeouts {
+    uint32_t settleMs;
+    uint32_t reportMs;
+    uint32_t joinMs;
+};
+
+struct ThreadStatus {
+    bool paired;
+    bool commissioning;  // window open or pairing in progress
+    bool reportsSettled; // subscriptions are active and nothing is waiting to be sent
+    bool awaitingSubscription; // a newly paired controller has not subscribed yet
+    bool buttonPressed;
+};
+
+struct ThreadAwakeState {
+    bool paired;
+    bool commissioning;
+    bool awaitingSubscription;
+    bool settled;
+    uint32_t awakeSinceMs;
+    uint32_t settledSinceMs;
+};
+
+enum class ThreadAction { Wait, SleepAfterReport, RetryLater, GiveUpPairing };
+
+inline void restartThreadDeadline(ThreadAwakeState &state, uint32_t nowMs) {
+    state.awakeSinceMs = nowMs;
+    state.settled = false;
+}
+
+// Decides when a device on battery has finished its work with the radio on.
+inline ThreadAction nextThreadAction(ThreadAwakeState &state, const ThreadStatus &status, uint32_t nowMs,
+                                     const ThreadTimeouts &timeouts) {
+    // Pairing can take longer than a whole report, so each phase gets its own deadline. A window that closes on an
+    // unpaired board does not extend the join timeout.
+    const bool phaseChanged = status.commissioning != state.commissioning ||
+                              status.awaitingSubscription != state.awaitingSubscription;
+    if (status.paired != state.paired || (status.paired && phaseChanged)) {
+        restartThreadDeadline(state, nowMs);
+    }
+    state.paired = status.paired;
+    state.commissioning = status.commissioning;
+    state.awaitingSubscription = status.awaitingSubscription;
+    const uint32_t awakeMs = nowMs - state.awakeSinceMs;
+    if (!status.paired || status.commissioning) {
+        state.settled = false;
+        return awakeMs >= timeouts.joinMs ? ThreadAction::GiveUpPairing : ThreadAction::Wait;
+    }
+    if (!status.reportsSettled || status.awaitingSubscription) {
+        state.settled = false;
+    } else if (!state.settled) {
+        state.settled = true;
+        state.settledSinceMs = nowMs;
+    } else if (nowMs - state.settledSinceMs >= timeouts.settleMs && !status.buttonPressed) {
+        return ThreadAction::SleepAfterReport;
+    }
+    const uint32_t limitMs = status.awaitingSubscription ? timeouts.joinMs : timeouts.reportMs;
+    return awakeMs >= limitMs ? ThreadAction::RetryLater : ThreadAction::Wait;
+}

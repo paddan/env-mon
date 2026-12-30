@@ -1,11 +1,11 @@
 #include "BoardConfig.h"
 #include <Arduino.h>
+#include "Climate.h"
 #include <battery.h>
-#include <bme280.h>
 #include <driver/rtc_io.h>
 #include <esp_log.h>
 #include <esp_sleep.h>
-#include <report_policy.h>
+#include "ReportConfig.h"
 #include <zigbee_env_monitor.h>
 
 namespace {
@@ -14,10 +14,6 @@ constexpr uint32_t FACTORY_RESET_HOLD_MS = 3000UL;
 constexpr uint32_t JOIN_STATUS_LOG_INTERVAL_MS = 5000UL;
 constexpr uint32_t ZIGBEE_START_TIMEOUT_MS = 120000UL;
 constexpr uint32_t USB_DISCONNECT_DEBOUNCE_MS = 10000UL;
-constexpr float PRESSURE_MIN_HPA = 300.0f;
-constexpr float PRESSURE_MAX_HPA = 1100.0f;
-constexpr float TEMPERATURE_MIN_C = -40.0f;
-constexpr float TEMPERATURE_MAX_C = 85.0f;
 
 #if MONITOR_MEASURE_INTERVAL_S < 1
 #error "MONITOR_MEASURE_INTERVAL_S must be >= 1"
@@ -28,17 +24,6 @@ constexpr float TEMPERATURE_MAX_C = 85.0f;
 constexpr uint32_t MEASURE_INTERVAL_S = MONITOR_MEASURE_INTERVAL_S;
 constexpr uint32_t USB_MEASURE_INTERVAL_S = MONITOR_USB_MEASURE_INTERVAL_S;
 constexpr uint32_t FIRST_JOIN_AWAKE_S = MONITOR_FIRST_JOIN_AWAKE_S;
-
-constexpr ReportPolicyConfig REPORT_POLICY = {
-    .measureIntervalS = MONITOR_MEASURE_INTERVAL_S,
-    .minReportIntervalS = MONITOR_REPORT_MIN_INTERVAL_S,
-    .heartbeatIntervalS = MONITOR_REPORT_HEARTBEAT_S,
-    .diagnosticsIntervalS = MONITOR_DIAGNOSTICS_INTERVAL_S,
-    .maxRetryIntervalS = MONITOR_RETRY_MAX_INTERVAL_S,
-    .temperatureDeltaC = MONITOR_REPORT_TEMP_DELTA_C,
-    .humidityDeltaPct = MONITOR_REPORT_HUMIDITY_DELTA_PCT,
-    .pressureDeltaHpa = MONITOR_REPORT_PRESSURE_DELTA_HPA,
-};
 
 constexpr ZigbeeReportingConfig ZIGBEE_REPORTING_CONFIG = {
     .sensorEndpoint = 10,
@@ -63,7 +48,6 @@ constexpr ZigbeeJoinConfig ZIGBEE_JOIN_CONFIG = {
 };
 
 ZigbeeEnvMonitor zigbeeMonitor(ZIGBEE_REPORTING_CONFIG, ZIGBEE_JOIN_CONFIG);
-Bme280Sensor climateSensor;
 
 bool resetPinArmed = false;
 uint32_t resetPressStartedMs = 0;
@@ -243,22 +227,6 @@ void stayAwakeOrSleep(uint32_t sleepS) {
     activeModeEnabled = true;
     lastActiveMeasurementMs = millis();
     lastStayAwakeMs = lastActiveMeasurementMs;
-}
-
-bool measureClimate(ClimateSample &sample) {
-    if (!climateSensor.measure()) {
-        return false;
-    }
-    sample = {climateSensor.temperature, climateSensor.humidity, climateSensor.pressure};
-    ESP_LOGI(TAG, "Measurement: temp=%.2f C, humidity=%.2f %%, pressure=%.1f hPa", sample.temperatureC,
-             sample.humidityPct, sample.pressureHpa);
-
-    if (sample.temperatureC < TEMPERATURE_MIN_C || sample.temperatureC > TEMPERATURE_MAX_C ||
-        sample.pressureHpa < PRESSURE_MIN_HPA || sample.pressureHpa > PRESSURE_MAX_HPA) {
-        ESP_LOGE(TAG, "BME280 reading out of physical range; discarding");
-        return false;
-    }
-    return true;
 }
 
 void publishAndRecord(const ClimateSample &sample, float batteryVoltage, bool includeDiagnostics) {

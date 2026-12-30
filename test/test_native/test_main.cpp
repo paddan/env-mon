@@ -1,5 +1,7 @@
 #include <bme280_compensation.h>
 #include <report_policy.h>
+#include <thread_sleep_policy.h>
+#include <reset_sequence.h>
 #include <tx_power_policy.h>
 #include <unity.h>
 
@@ -60,10 +62,35 @@ double referenceHumidity(const Bme280Calibration &c, int32_t adcH, int32_t tFine
     v = v * (1.0 - c.h1 * v / 524288.0);
     return v < 0 ? 0 : v > 100 ? 100 : v;
 }
+constexpr ThreadTimeouts THREAD_TIMEOUTS = {.settleMs = 1000, .reportMs = 30000, .joinMs = 180000};
+constexpr ThreadStatus THREAD_WAITING = {.paired = true};
+constexpr ThreadStatus THREAD_AWAITING = {.paired = true, .awaitingSubscription = true};
+constexpr ThreadStatus THREAD_SETTLED = {.paired = true, .reportsSettled = true};
+
+void assertAction(ThreadAction expected, ThreadAwakeState &state, const ThreadStatus &status, uint32_t nowMs) {
+    TEST_ASSERT_EQUAL(static_cast<int>(expected), static_cast<int>(nextThreadAction(state, status, nowMs, THREAD_TIMEOUTS)));
+}
 } // namespace
 
 void setUp() {}
 void tearDown() {}
+
+void test_invalid_readings_are_rejected_before_protocol_conversion() {
+    TEST_ASSERT_TRUE(isValidClimate({-40.0f, 0.0f, 300.0f}));
+    TEST_ASSERT_TRUE(isValidClimate({85.0f, 100.0f, 1100.0f}));
+    TEST_ASSERT_FALSE(isValidClimate({NAN, 40.0f, 1010.0f}));
+    TEST_ASSERT_FALSE(isValidClimate({21.0f, NAN, 1010.0f}));
+    TEST_ASSERT_FALSE(isValidClimate({21.0f, 40.0f, NAN}));
+    TEST_ASSERT_FALSE(isValidClimate({85.1f, 40.0f, 1010.0f}));
+    TEST_ASSERT_FALSE(isValidClimate({21.0f, -0.1f, 1010.0f}));
+    TEST_ASSERT_FALSE(isValidClimate({21.0f, 40.0f, 299.0f}));
+}
+
+void test_battery_estimate_is_bounded() {
+    TEST_ASSERT_EQUAL_UINT8(0, batteryPercentFromVoltage(2.9f));
+    TEST_ASSERT_EQUAL_UINT8(50, batteryPercentFromVoltage(3.6f));
+    TEST_ASSERT_EQUAL_UINT8(100, batteryPercentFromVoltage(4.3f));
+}
 
 void test_first_report_is_due_with_diagnostics() {
     const ReportState state = {};
@@ -118,6 +145,157 @@ void test_backoff_never_shortens_a_long_measure_interval() {
     recordReportFailure(state);
     recordReportFailure(state);
     TEST_ASSERT_EQUAL_UINT32(7200, nextSleepSeconds(state, config));
+}
+
+void test_thread_refresh_reserves_time_to_reconnect() {
+    // 35 s to reconnect and 36 s (1 %) for the drift of the RC oscillator that times deep sleep.
+    TEST_ASSERT_EQUAL_UINT32(3529, threadRefreshIntervalS(3600, 30, 3600));
+    TEST_ASSERT_EQUAL_UINT32(1800, threadRefreshIntervalS(3600, 30, 1800));
+    TEST_ASSERT_EQUAL_UINT32(30, threadRefreshIntervalS(60, 30, 3600));
+    TEST_ASSERT_EQUAL_UINT32(1, threadRefreshIntervalS(1, 30, 3600));
+}
+
+void test_thread_stable_values_wake_before_the_subscription_expires() {
+    ReportState state = reported(0);
+    const uint32_t deadline = threadRefreshIntervalS(3600, 30, 3600);
+    for (int i = 0; i < 11; ++i) {
+        const uint32_t seconds = threadIdleSleepS(state, BASE, CONFIG, deadline);
+        TEST_ASSERT_EQUAL_UINT32(300, seconds);
+        addElapsedTime(state, seconds);
+    }
+    TEST_ASSERT_EQUAL_UINT32(229, threadIdleSleepS(state, BASE, CONFIG, deadline));
+    addElapsedTime(state, 229);
+    TEST_ASSERT_EQUAL_UINT32(0, threadIdleSleepS(state, BASE, CONFIG, deadline));
+    TEST_ASSERT_EQUAL_UINT32(0, threadIdleSleepS(reported(30), BASE, CONFIG, 30));
+}
+
+void test_thread_starts_radio_on_changes_and_after_failed_reports() {
+    const ClimateSample changed = {22.0f, 40.0f, 1010.0f};
+    TEST_ASSERT_EQUAL_UINT32(0, threadIdleSleepS({}, BASE, CONFIG, 3600));
+    TEST_ASSERT_EQUAL_UINT32(300, threadIdleSleepS(reported(300), changed, CONFIG, 3600));
+    TEST_ASSERT_EQUAL_UINT32(0, threadIdleSleepS(reported(600), changed, CONFIG, 3600));
+    ReportState state = reported(300);
+    recordReportFailure(state);
+    TEST_ASSERT_EQUAL_UINT32(0, threadIdleSleepS(state, BASE, CONFIG, 3600));
+}
+
+// An idle wakeup lasts well under a second, so rounding down would never count it.
+void test_short_awake_time_is_counted() {
+    TEST_ASSERT_EQUAL_UINT32(0, secondsRoundedUp(0));
+    TEST_ASSERT_EQUAL_UINT32(1, secondsRoundedUp(400));
+    TEST_ASSERT_EQUAL_UINT32(1, secondsRoundedUp(1000));
+    TEST_ASSERT_EQUAL_UINT32(2, secondsRoundedUp(1001));
+    TEST_ASSERT_EQUAL_UINT32(4294968, secondsRoundedUp(UINT32_MAX));
+}
+
+void test_thread_sleeps_once_reports_stay_settled() {
+    ThreadAwakeState state = {.paired = true};
+    assertAction(ThreadAction::Wait, state, THREAD_WAITING, 5000);
+    assertAction(ThreadAction::Wait, state, THREAD_SETTLED, 6000);
+    // New reports in the queue start the settling time over.
+    assertAction(ThreadAction::Wait, state, THREAD_WAITING, 6500);
+    assertAction(ThreadAction::Wait, state, THREAD_SETTLED, 7000);
+    assertAction(ThreadAction::Wait, state, THREAD_SETTLED, 7999);
+    assertAction(ThreadAction::SleepAfterReport, state, THREAD_SETTLED, 8000);
+}
+
+void test_thread_retries_later_when_no_report_gets_through() {
+    ThreadAwakeState state = {.paired = true, .awakeSinceMs = 2000};
+    assertAction(ThreadAction::Wait, state, THREAD_WAITING, 31999);
+    assertAction(ThreadAction::RetryLater, state, THREAD_WAITING, 32000);
+}
+
+void test_thread_waits_for_a_held_button_before_sleeping() {
+    ThreadAwakeState state = {.paired = true};
+    ThreadStatus held = THREAD_SETTLED;
+    held.buttonPressed = true;
+    assertAction(ThreadAction::Wait, state, held, 1000);
+    assertAction(ThreadAction::Wait, state, held, 4000);
+    assertAction(ThreadAction::SleepAfterReport, state, THREAD_SETTLED, 4050);
+}
+
+void test_thread_gives_up_pairing_after_the_join_timeout() {
+    ThreadAwakeState state = {};
+    const ThreadStatus unpaired = {.commissioning = true};
+    assertAction(ThreadAction::Wait, state, unpaired, 179999);
+    assertAction(ThreadAction::GiveUpPairing, state, unpaired, 180000);
+}
+
+void test_thread_open_commissioning_window_delays_sleep() {
+    ThreadAwakeState state = {.paired = true};
+    ThreadStatus sharing = THREAD_SETTLED;
+    sharing.commissioning = true;
+    assertAction(ThreadAction::Wait, state, sharing, 1000);
+    assertAction(ThreadAction::Wait, state, sharing, 60000);
+}
+
+void test_thread_deadline_restarts_when_the_first_fabric_is_added() {
+    ThreadAwakeState state = {};
+    assertAction(ThreadAction::Wait, state, {.commissioning = true}, 170000);
+    assertAction(ThreadAction::Wait, state, THREAD_WAITING, 171000);
+    assertAction(ThreadAction::Wait, state, THREAD_WAITING, 200999);
+    assertAction(ThreadAction::RetryLater, state, THREAD_WAITING, 201000);
+}
+
+// An iPhone pairs the board first and then opens a window for Home Assistant. That took almost a minute when logged,
+// so a deadline that starts with the first fabric runs out before Home Assistant has subscribed.
+void test_thread_slow_pairing_leaves_time_to_subscribe() {
+    ThreadAwakeState state = {};
+    assertAction(ThreadAction::Wait, state, {.commissioning = true}, 30000);
+    assertAction(ThreadAction::Wait, state, {.paired = true, .commissioning = true}, 60000);
+    assertAction(ThreadAction::Wait, state, THREAD_AWAITING, 91000);
+    assertAction(ThreadAction::Wait, state, {.paired = true, .commissioning = true, .awaitingSubscription = true}, 94000);
+    assertAction(ThreadAction::Wait, state, THREAD_AWAITING, 120000);
+    assertAction(ThreadAction::Wait, state, THREAD_AWAITING, 299999);
+    assertAction(ThreadAction::Wait, state, THREAD_SETTLED, 299999);
+    assertAction(ThreadAction::SleepAfterReport, state, THREAD_SETTLED, 300999);
+}
+
+void test_thread_retries_later_when_a_new_controller_never_subscribes() {
+    ThreadAwakeState state = {.paired = true, .commissioning = true};
+    assertAction(ThreadAction::Wait, state, THREAD_AWAITING, 60000);
+    assertAction(ThreadAction::Wait, state, THREAD_AWAITING, 239999);
+    assertAction(ThreadAction::RetryLater, state, THREAD_AWAITING, 240000);
+}
+
+void test_thread_waits_for_a_new_controller_when_another_is_up_to_date() {
+    ThreadAwakeState state = {.paired = true, .commissioning = true};
+    ThreadStatus shared = THREAD_SETTLED;
+    shared.awaitingSubscription = true;
+    assertAction(ThreadAction::Wait, state, shared, 60000);
+    assertAction(ThreadAction::Wait, state, shared, 90000);
+    assertAction(ThreadAction::Wait, state, THREAD_SETTLED, 90050);
+    assertAction(ThreadAction::SleepAfterReport, state, THREAD_SETTLED, 91050);
+}
+
+void test_thread_window_opened_late_gets_the_full_join_timeout() {
+    ThreadAwakeState state = {.paired = true};
+    assertAction(ThreadAction::Wait, state, THREAD_WAITING, 20000);
+    assertAction(ThreadAction::Wait, state, {.paired = true, .commissioning = true}, 25000);
+    assertAction(ThreadAction::Wait, state, {.paired = true, .commissioning = true}, 204999);
+    assertAction(ThreadAction::GiveUpPairing, state, {.paired = true, .commissioning = true}, 205000);
+}
+
+void test_thread_closed_window_does_not_keep_an_unpaired_board_awake() {
+    ThreadAwakeState state = {};
+    assertAction(ThreadAction::Wait, state, {.commissioning = true}, 170000);
+    assertAction(ThreadAction::Wait, state, {}, 175000);
+    assertAction(ThreadAction::GiveUpPairing, state, {}, 180000);
+}
+
+void test_thread_deadline_starts_when_usb_is_unplugged() {
+    ThreadAwakeState state = {.paired = true};
+    assertAction(ThreadAction::Wait, state, THREAD_SETTLED, 1000);
+    restartThreadDeadline(state, 500000);
+    assertAction(ThreadAction::Wait, state, THREAD_SETTLED, 500050);
+    assertAction(ThreadAction::Wait, state, THREAD_WAITING, 500100);
+    assertAction(ThreadAction::RetryLater, state, THREAD_WAITING, 530000);
+}
+
+void test_thread_deadline_survives_millis_wraparound() {
+    ThreadAwakeState state = {.paired = true, .awakeSinceMs = UINT32_MAX - 999};
+    assertAction(ThreadAction::Wait, state, THREAD_WAITING, 28999);
+    assertAction(ThreadAction::RetryLater, state, THREAD_WAITING, 29000);
 }
 
 void test_bme280_datasheet_example() {
@@ -216,8 +394,50 @@ void test_failed_join_selects_maximum_tx_power() {
     TEST_ASSERT_EQUAL_INT8(20, startupTxPower(state, TX_CONFIG));
 }
 
+struct ResetStorage {
+    uint8_t count = 0;
+    bool writable = true;
+    uint8_t getUChar(const char *, uint8_t) { return count; }
+    bool putUChar(const char *, uint8_t n) {
+        if (writable) count = n;
+        return writable;
+    }
+    bool remove(const char *) { return putUChar("", 0); }
+};
+
+void test_reset_requires_three_interrupted_starts() {
+    ResetStorage store;
+    auto finish = [](uint32_t ms) { TEST_ASSERT_EQUAL(2500, ms); };
+    TEST_ASSERT_FALSE(pairingResetRequested(store, true, finish));
+    TEST_ASSERT_EQUAL(0, store.count);
+    // Interrupt each of the first two boots before the counter is cleared.
+    for (int i = 1; i <= 2; ++i) {
+        try {
+            pairingResetRequested(store, true, [](uint32_t) { throw 1; });
+        } catch (int) {}
+        TEST_ASSERT_EQUAL(i, store.count);
+    }
+    TEST_ASSERT_TRUE(pairingResetRequested(store, true, finish));
+    TEST_ASSERT_EQUAL(0, store.count);
+}
+
+void test_reset_rejects_other_causes_and_storage_errors() {
+    ResetStorage store{2};
+    auto finish = [](uint32_t) {};
+    TEST_ASSERT_FALSE(pairingResetRequested(store, false, finish));
+    TEST_ASSERT_EQUAL(0, store.count);
+    store = {2, false};
+    TEST_ASSERT_FALSE(pairingResetRequested(store, true, finish));
+    store = {255};
+    TEST_ASSERT_FALSE(pairingResetRequested(store, true, finish));
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_reset_requires_three_interrupted_starts);
+    RUN_TEST(test_reset_rejects_other_causes_and_storage_errors);
+    RUN_TEST(test_invalid_readings_are_rejected_before_protocol_conversion);
+    RUN_TEST(test_battery_estimate_is_bounded);
     RUN_TEST(test_first_report_is_due_with_diagnostics);
     RUN_TEST(test_stable_values_only_report_at_heartbeat);
     RUN_TEST(test_each_quantity_triggers_a_report);
@@ -225,6 +445,23 @@ int main() {
     RUN_TEST(test_diagnostics_age_survives_climate_reports);
     RUN_TEST(test_failures_back_off_and_recover);
     RUN_TEST(test_backoff_never_shortens_a_long_measure_interval);
+    RUN_TEST(test_thread_refresh_reserves_time_to_reconnect);
+    RUN_TEST(test_thread_stable_values_wake_before_the_subscription_expires);
+    RUN_TEST(test_thread_starts_radio_on_changes_and_after_failed_reports);
+    RUN_TEST(test_short_awake_time_is_counted);
+    RUN_TEST(test_thread_sleeps_once_reports_stay_settled);
+    RUN_TEST(test_thread_retries_later_when_no_report_gets_through);
+    RUN_TEST(test_thread_waits_for_a_held_button_before_sleeping);
+    RUN_TEST(test_thread_gives_up_pairing_after_the_join_timeout);
+    RUN_TEST(test_thread_open_commissioning_window_delays_sleep);
+    RUN_TEST(test_thread_deadline_restarts_when_the_first_fabric_is_added);
+    RUN_TEST(test_thread_slow_pairing_leaves_time_to_subscribe);
+    RUN_TEST(test_thread_retries_later_when_a_new_controller_never_subscribes);
+    RUN_TEST(test_thread_waits_for_a_new_controller_when_another_is_up_to_date);
+    RUN_TEST(test_thread_window_opened_late_gets_the_full_join_timeout);
+    RUN_TEST(test_thread_closed_window_does_not_keep_an_unpaired_board_awake);
+    RUN_TEST(test_thread_deadline_starts_when_usb_is_unplugged);
+    RUN_TEST(test_thread_deadline_survives_millis_wraparound);
     RUN_TEST(test_bme280_datasheet_example);
     RUN_TEST(test_bme280_humidity_matches_reference);
     RUN_TEST(test_bme280_calibration_parsing);

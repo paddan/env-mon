@@ -1,4 +1,6 @@
-# Låg strömförbrukning: fynd, beslut och nästa steg
+# Låg strömförbrukning med Zigbee
+
+Beräkningarna här gäller Zigbee. Se [Matter över Thread på batteri](#matter-över-thread-på-batteri) för det experimentella Thread-bygget.
 
 Skrivet 2026-12-27. Ändringarna finns i `main`.
 
@@ -111,3 +113,24 @@ Självurladdning och outnyttjad kapacitet ingår inte. 1000 mAh kan räcka vid s
 - [ESP32-C6-datablad](https://documentation.espressif.com/esp32-c6_datasheet_en.pdf): 802.15.4 drar 74 mA vid mottagning, 119 mA vid sändning på 0 dBm och 305 mA på 20 dBm. CPU vid 160 MHz drar 27 mA.
 - [Seeed XIAO ESP32C6](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started): 15 µA i deep sleep för hela kortet.
 - [Långsam återanslutning efter deep sleep](https://github.com/espressif/arduino-esp32/discussions/11328), diskussion hos arduino-esp32.
+
+
+## Matter över Thread på batteri
+
+Bygg och parkoppla `esp32c6_matter_thread_battery` enligt [README](../README.md#thread-on-battery). Kortet går i djupsömn när det saknar USB-anslutning till en dator. `esp32c6_matter_thread` är fortfarande avsett för kontinuerlig matning.
+
+Den förbyggda Arduino-kärnan har `CONFIG_ENABLE_PERSIST_SUBSCRIPTIONS` aktiverad. Automatisk lättsömn och Matter ICD är avstängda. Vid rapportering måste därför kortet ansluta till Thread och Matter återuppta en prenumeration efter omstart. En tom rapportkö visar att stacken är klar med sitt arbete. Kontrollera även att Home Assistant verkligen fått nya mätvärden.
+
+Vid en timmes avtalat maxintervall och `MONITOR_THREAD_REPORT_TIMEOUT_S=30` försöker kortet återansluta senast 3 529 sekunder efter förra rapporten, vaken tid inräknad. Marginalen är 71 sekunder: 35 för återanslutningen och 1 % av intervallet för RC-oscillatorn som mäter sömntiden. Ett kortare avtalat intervall kan ge tätare väckningar även när värdena är stabila.
+
+Den testade XIAO ESP32-C6 återanslöt till Thread efter omstart. Matter-servern återupptog sessionen och Home Assistant registrerade nya värden. Batteribygget sparar den senaste prenumerantens IPv6-adress och port för att påskynda sökningen efter uppvaknande. Matter autentiserar fortfarande styrenheten. Om Home Assistant startar om medan kortet sover kan visningen bli otillgänglig fram till nästa lyckade kontakt.
+
+### Prov på hårdvara
+
+- [x] Parkoppla med en dator ansluten. Kontrollera att seriemonitorn visar `EnvMon paired, Thread connected`.
+- [ ] Parkoppla på batteri. Kontrollera att kortet är vaket tills Home Assistant visar mätvärden och att nästa rapport kommer fram.
+- [ ] Koppla från datorn. Mät strömmen under djupsömn, en lokal mätning och en hel rapport med återanslutning.
+- [ ] Ändra temperaturen minst 0,3 °C. Kontrollera att värdet i Home Assistant ändras efter två mätcykler och att nästa ändring också kommer fram.
+- [ ] Kontrollera att enheten är tillgänglig efter mer än en timme med stabila värden. Home Assistant kan visa samma ändringstid för oförändrade värden.
+- [ ] Prova kort tryck på D2 och återhämtning efter att gränsroutern varit avstängd.
+- [ ] Beräkna förbrukningen med uppmätt laddning per rapport. Tiderna för Zigbee ovan gäller bara det bygget.

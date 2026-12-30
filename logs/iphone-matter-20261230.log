@@ -1,0 +1,122 @@
+09:17:59 Pi mDNS ready
+09:17:59 Pi _matter0 found 46340 1 IPv6
+09:17:59 Pi _meshcop1 found 49154 1 IPv6
+09:17:59 Pi _meshcop2 found 49154 1 IPv6
+09:18:15 USB connected
+09:18:15 USB chip expired
+09:18:15 USB chip Commissioning failed
+09:18:15 USB chip
+09:18:15 USB chip fail-safe
+09:18:15 USB chip
+09:18:16 USB chip failed
+09:18:20 USB window open
+09:18:31 iPhone Matter query
+09:18:32 iPhone Matter query
+09:18:35 iPhone Matter query
+09:18:38 iPhone Matter query
+09:18:39 USB chip
+09:18:39 iPhone Matter query
+09:18:41 USB window open
+09:18:44 USB chip failed
+09:18:44 USB chip
+09:18:44 USB chip failed
+09:18:44 USB chip Error CHIP
+09:18:44 iPhone Matter query
+09:18:51 USB paired Thread disconnected
+09:19:01 answer 33 120 HA
+09:19:01 answer 16 120 HA
+09:19:06 answer 12 120 HA
+09:19:06 answer 33 120 HA
+09:19:06 answer 16 120 HA
+09:19:16 USB connected
+09:19:21 USB paired Thread disconnected
+09:19:41 USB chip expired chip SVR Failsafe timer expired
+09:19:41 USB chip Commissioning failed chip SVR Commissioning failed attempt
+09:19:41 USB chip chip ZCL OpCreds Got FailSafeTimerExpired
+09:19:41 USB chip fail-safe chip ZCL OpCreds Proceeding FailSafeCleanup fail safe expiry
+09:19:41 USB chip chip Reverting pending fabric data for fabric
+09:19:41 USB chip chip Warning metadata not found during delete fabric
+09:19:41 USB chip failed chip SVR Warning failed delete GroupDataProvider state for fabric index
+09:19:41 USB chip failed chip ZCL OpCreds failed delete fabric index
+09:19:51 USB window open
+09:20:01 answer 33 120 HA
+09:20:01 answer 16 120 HA
+09:20:06 answer 12 120 HA
+09:20:06 answer 33 120 HA
+09:20:06 answer 16 120 HA
+09:20:15 iPhone Matter query
+09:20:15 iPhone Matter query
+09:20:15 phone c._udp.local 12 browse
+09:20:15 phone c._udp.local 12 browse
+09:20:18 iPhone Matter query
+09:20:18 phone c._udp.local 12 browse
+09:20:20 iPhone Matter query
+09:20:20 phone c._udp.local 12 browse
+09:20:21 iPhone Matter query
+09:20:21 phone c._udp.local 12 browse
+09:20:23 USB chip chip DMG Fail retrieve data roll back and encode status clusterId attributeId Cerr
+09:20:23 USB chip chip DMG Read request unknown cluster data version available
+09:20:23 USB chip chip DMG Fail retrieve data roll back and encode status clusterId _FC attributeId err
+09:20:27 iPhone Matter query
+09:20:27 phone c._udp.local 12 browse
+09:20:28 USB chip failed chip DMG Adding response failed Returning failure instead
+09:20:28 USB chip chip DMG Endpoint Cluster Command status additional context
+09:20:28 USB chip failed chip ble_gap_terminate failed
+09:20:28 USB chip Error CHIP chip Error CHIP 0x00000048 managed_components espressif__esp_matter connectedhomeip connectedhomeip src platform ESP nimble BLEManagerImpl cpp
+09:20:31 USB paired Thread disconnected
+09:21:01 answer 33 120 HA
+09:21:01 answer 16 120 HA
+09:21:06 answer 12 120 HA
+09:21:06 answer 33 120 HA
+09:21:06 answer 16 120 HA
+09:21:07 USB connected
+09:21:11 USB paired Thread disconnected
+09:21:25 USB chip expired chip SVR Failsafe timer expired
+09:21:25 USB chip Commissioning failed chip SVR Commissioning failed attempt
+09:21:25 USB chip chip ZCL OpCreds Got FailSafeTimerExpired
+09:21:25 USB chip fail-safe chip ZCL OpCreds Proceeding FailSafeCleanup fail safe expiry
+09:21:25 USB chip chip Reverting pending fabric data for fabric
+09:21:25 USB chip chip Warning metadata not found during delete fabric
+09:21:25 USB chip failed chip SVR Warning failed delete GroupDataProvider state for fabric index
+09:21:25 USB chip failed chip ZCL OpCreds failed delete fabric index
+09:21:31 USB window open
+09:22:01 answer 33 120 HA
+09:22:01 answer 16 120 HA
+09:22:03 iPhone Matter query
+09:22:03 phone c._udp.local 12 browse
+09:22:04 iPhone Matter query
+09:22:04 phone c._udp.local 12 browse
+09:22:07 iPhone Matter query
+09:22:07 iPhone Matter query
+09:22:07 answer 12 120 HA
+09:22:07 answer 33 120 HA
+09:22:07 answer 16 120 HA
+09:22:07 phone c._udp.local 12 browse
+09:22:07 phone c._udp.local 12 browse
+09:22:08 iPhone Matter query
+09:22:08 phone c._udp.local 12 browse
+09:22:10 USB chip[DMG]: Fail to retrieve data, roll back and encode status on clusterId: 0x0000_0030, attributeId: 0x0000_000Cerr = 586
+09:22:10 USB chip[DMG]: Read request on unknown cluster - no data version available
+09:22:10 USB chip[DMG]: Fail to retrieve data, roll back and encode status on clusterId: 0x1349_FC00, attributeId: 0x0000_0001err = 5c3
+09:22:11 USB window open
+09:22:15 USB chip[DMG]: Adding response failed: b. Returning failure instead.
+09:22:15 USB chip[DMG]: Endpoint=0 Cluster=0x0000_0031 Command=0x0000_0000 status 0x01 (no additional context)
+09:22:15 USB chip[DL]: ble_gap_terminate() failed: 48
+09:22:15 USB chip Error CHIP chip Error CHIP 0x00000048 managed_components espressif__esp_matter connectedhomeip connectedhomeip src platform ESP nimble BLEManagerImpl cpp
+09:22:16 iPhone Matter query
+09:22:16 phone c._udp.local 12 browse
+09:22:21 USB paired Thread disconnected
+09:23:01 answer 33 120 HA
+09:23:01 answer 16 120 HA
+09:23:06 answer 12 120 HA
+09:23:06 answer 33 120 HA
+09:23:06 answer 16 120 HA
+09:23:12 USB chip expired chip SVR Failsafe timer expired
+09:23:12 USB chip Commissioning failed chip SVR Commissioning failed attempt
+09:23:12 USB chip chip ZCL OpCreds Got FailSafeTimerExpired
+09:23:12 USB chip fail-safe chip ZCL OpCreds Proceeding FailSafeCleanup fail safe expiry
+09:23:12 USB chip chip Reverting pending fabric data for fabric
+09:23:12 USB chip chip Warning metadata not found during delete fabric
+09:23:13 USB chip failed chip SVR Warning failed delete GroupDataProvider state for fabric index
+09:23:13 USB chip failed chip ZCL OpCreds failed delete fabric index
+09:23:22 USB window open

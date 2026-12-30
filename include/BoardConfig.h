@@ -113,6 +113,16 @@
 #define MONITOR_DISABLE_DEEP_SLEEP 0
 #endif
 
+// Only enabled by the battery variant. The regular Matter build is always reachable.
+#ifndef MONITOR_THREAD_DEEP_SLEEP
+#define MONITOR_THREAD_DEEP_SLEEP 0
+#endif
+
+// Includes Thread attachment, CASE resumption and reporting to the controller.
+#ifndef MONITOR_THREAD_REPORT_TIMEOUT_S
+#define MONITOR_THREAD_REPORT_TIMEOUT_S 30
+#endif
+
 // Transmitting takes a few milliseconds per report while a lost frame costs a second of reception at 74 mA,
 // so a lower floor than this saves nothing in practice.
 #ifndef MONITOR_ZIGBEE_TX_POWER_MIN_DBM

@@ -1,23 +1,34 @@
 # env-mon
 
-ESP32-C6 Zigbee end-device firmware for EnvMon using a BME280 sensor.
+EnvMon reads a BME280 on a Seeed XIAO ESP32-C6. Choose one protocol when you flash the board. All builds use the same wiring.
+
+| PlatformIO environment | Home Assistant integration | Power |
+| --- | --- | --- |
+| `esp32c6_zigbee_ed` (default) | [ZHA](#pairing-with-zha) | Battery with deep sleep, or USB |
+| `esp32c6_matter_thread_battery` | [Matter over Thread](#thread-on-battery) | Experimental deep sleep, awake on USB |
+| `esp32c6_matter_thread` | [Matter over Thread](#matter-over-thread-in-home-assistant) | Continuous power, stays awake |
+| `esp32c6_zigbee_ed_debug` | ZHA with verbose logging | USB for development |
+
+**Remove any non-rechargeable ER14505M cell before connecting USB.** The [XIAO charging circuit](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/) is intended for rechargeable cells.
 
 ## Project structure
 
-- `src/` main firmware entrypoint (`Main.cpp`)
-- `include/` shared project config headers (`BoardConfig.h`)
+- `src/Main.cpp` Zigbee firmware
+- `src/MatterThread.cpp` Matter over Thread firmware
+- `src/ThreadSleep.cpp` battery-only Thread sleep and subscription handling
+- `include/` shared project config headers and climate sampling (`BoardConfig.h`, `Climate.h`)
 - `lib/bme280-sensor/` minimal forced-mode BME280 driver
 - `lib/bme280-compensation/` Bosch compensation formulas (host-testable)
-- `lib/report-policy/` decides when the radio is started (host-testable)
+- `lib/report-policy/` shared measurements, reporting and sleep policy (host-testable)
 - `lib/tx-power-policy/` decides the Zigbee transmit power (host-testable)
 - `lib/battery-sensor/` battery voltage sampling helper
 - `lib/zigbee-env-monitor/` Zigbee endpoints, join flow, and reporting orchestration
-- `zigbee.csv` partition layout tuned for Zigbee storage + coredump
+- `envmon_zigbee.csv` and `matter_thread.csv` partition layouts for the 4 MB XIAO
 - `hardware/coin-cell/` KiCad schematic, PCB layout and parts list for a CR2477-powered nRF54L15 board (Swedish notes). Not ordered or tested yet, and not supported by this firmware
 - `enclosure/` 3D-printable box for the XIAO, BME280 and an EEMB LP603449 LiPo, designed in SolidCraft: `env-mon-box.sc` (parametric design). Export the base and the lid from SolidCraft and print them without supports. The lid snaps on and the BME280 is fastened with an M2 wood screw. The XIAO model inside the `.sc` file comes from [seeed-xiao-esp32c6-cad](https://github.com/saudadez21/seeed-xiao-esp32c6-cad) (CC BY-SA 4.0)
 - `enclosure/*-er14505m.*` variant of the box for a non-rechargeable ER14505M (3.6 V, AA size) in a 1xAA holder with leads (Keystone 2461, 57 x 16.9 x 13.9 mm), 62.9 x 43.1 x 20.6 mm outside. For another holder, change `bat_l`, `bat_w`, `hold_h` and `hold_floor` in `env-mon-box-er14505m.sc`. **Take the battery out before connecting USB**: the XIAO charges whatever is on `BAT`, and this cell must not be charged
 
-Builds in this repo are done with PlatformIO (`platformio.ini`). The platform version is pinned: Arduino core 4.x replaced the `esp_zb_*` API that the firmware uses. The pinned version needs PlatformIO running on Python 3.10-3.14. Homebrew's `platformio` runs on Python 3.15 and fails, so install PlatformIO with `uv`, which must be installed first:
+Builds in this repo are done with PlatformIO (`platformio.ini`). Zigbee uses Arduino 3.3.7 for the `esp_zb_*` API. Matter uses Arduino 4.0.0 for [Thread selection on the root endpoint](https://docs.espressif.com/projects/arduino-esp32/en/latest/libraries/matter/matter.html). Switching builds can take a few minutes while PlatformIO switches SDK packages. Use PlatformIO with Python 3.10-3.14. Homebrew's `platformio` runs on Python 3.15 and fails, so install PlatformIO with `uv`, which must be installed first:
 
 ```sh
 brew install uv
@@ -31,6 +42,8 @@ uv tool update-shell     # puts ~/.local/bin on PATH; open a new terminal afterw
 ## Build
 
 ```sh
+pio run -e esp32c6_matter_thread_battery  # experimental Thread deep sleep
+pio run -e esp32c6_matter_thread          # always-on Thread
 pio run -e esp32c6_zigbee_ed         # battery build
 pio run -e esp32c6_zigbee_ed_debug   # verbose logging, 30 s interval without USB, not for battery use
 pio test -e native                   # host tests
@@ -38,9 +51,15 @@ pio test -e native                   # host tests
 
 ## Upload
 
+Choose the environment in PlatformIO Project Tasks and select **Upload**, or run one of these commands.
+
 ```sh
+pio run -e esp32c6_matter_thread_battery -t upload
+pio run -e esp32c6_matter_thread -t upload
 pio run -e esp32c6_zigbee_ed -t upload
 ```
+
+A normal USB upload writes the matching partition table and firmware. Both Thread builds share one credential store. Zigbee uses a separate flash region. Avoid a full flash erase or writing a combined factory image when switching back. Each protocol needs its own initial pairing. Home Assistant sees two separate devices, so check which entities your automations reference.
 
 ## Monitor
 
@@ -48,7 +67,49 @@ pio run -e esp32c6_zigbee_ed -t upload
 pio device monitor -b 115200
 ```
 
-## Features
+Close the monitor before uploading or printing a label, because only one program can use the port.
+
+## Matter over Thread in Home Assistant
+
+1. Set up the [Matter integration](https://www.home-assistant.io/integrations/matter/) and a [Thread border router](https://www.home-assistant.io/integrations/thread/). Sync the intended Thread network credentials to the phone running the Home Assistant Companion app. Enable Bluetooth and stay near EnvMon.
+2. After uploading either Thread build, print the [device label](#print-a-matter-label) once. A valid BME280 reading is required before Matter starts. On battery, press RESET once to wake an unpaired board and start pairing within three minutes.
+3. On [iPhone](https://www.home-assistant.io/integrations/matter/), open **Settings → Connectivity → Matter → Add device** and select **No, it's new**. Scan the printed QR code or use **More options** to enter the manual code. Confirm the uncertified accessory warning only for a board you trust. Choose a unique name and room in Home Assistant.
+4. Verify temperature, relative humidity and pressure in Home Assistant. The Power Source endpoint provides voltage and a linear LiPo charge estimate with a battery divider. The estimate assumes 3.0–4.2 V. The Zigbee RSSI and TX power entities are specific to ZHA.
+
+This development build uses a test attestation certificate. The local Matter.js server accepts development certificates permanently (`ENABLE_TEST_NET_DCL=true`) and keeps Matter OTA enabled. These settings apply to the entire server, including possible test updates. No server changes are needed for additional boards. Keep pairing codes and Thread credentials out of this repository.
+
+Press and release the built-in **RESET** button once for a normal reboot. To clear an old pairing, press and release **RESET three times**, pressing again as soon as the onboard LED flashes after each of the first two presses. Each flash means the count has been saved. Pressing again before the flash can interrupt startup too soon. After restart the onboard LED flashes once per second while the commissioning window is open or pairing is in progress. Scan the existing label. The flashes stop after commissioning, timeout or sleep. If an unpaired board times out, press RESET once to try again. This removes all Matter fabrics and Thread credentials on the device. Remove the old entry in Home Assistant before pairing again.
+
+The XIAO can report RESET and applying power identically. Rapid power cycling can therefore trigger the same sequence. The first two starts each leave a counter in NVS for 2.5 seconds before normal startup. Removing power during that window can leave an unfinished count until the next start. Let the board run for at least five seconds after installing a battery before starting a new sequence. Timer wakeups skip the counter and delay.
+
+If fitted, a short press on D2 takes another sample. Hold D2 for 3 seconds to reset Matter and start over. The always-on Thread build updates the local sensor attributes every 10 seconds with a USB host and every 300 seconds otherwise. Matter subscriptions determine when the controller receives changes.
+
+### Print a Matter label
+
+Both Thread environments automatically create `labels/EnvMon-<serial>.pdf` after a successful USB **Upload** in PlatformIO or `pio run -t upload` with the selected Thread environment. Keep the board connected until the path appears. The first run uses `uv` to install the PDF dependencies. If multiple boards are connected, specify `--upload-port`. An unchanged PDF is left in place. Builds and Zigbee uploads skip this step.
+
+If the firmware uploaded but the PDF failed, check the BME280 and close the serial monitor. To retry or reprint without flashing, find the port with `pio device list` and run the following command with that port.
+
+```sh
+uv run --python 3.13 tools/label.py /dev/cu.usbmodem103401
+```
+
+Print the A4 PDF in `labels/` at 100% and cut along the marks (36 × 20 mm). The tool requests the code directly over USB, including on an already paired board. No setup payload is sent to a website. Keep the label private, preferably inside the enclosure. The PDF contains a pairing credential and is excluded from Git. An unpaired board also shows the QR and manual code in a dark UTF-8 serial terminal at 115200 baud.
+
+The board generates a random setup PIN once and stores it in a separate NVS partition at 0x3BD000. Both Thread variants keep it through normal uploads, power cycles and a Matter reset via RESET or D2. A full flash erase or overwriting this partition requires a new label. Avoid older partition layouts and cloning flash. Share an already paired device through Home Assistant if you want to add another controller.
+
+### Thread on battery
+
+The `esp32c6_matter_thread_battery` build is experimental. You can pair it on battery using the printed label. After pairing it stays awake for up to three minutes until the new controller has subscribed. A computer keeps it awake, so unplug the data cable to test battery operation. A USB charger or power bank also allows sleep. D2 wakes the board immediately.
+
+- On battery, EnvMon measures every 5 minutes. With stable readings it goes straight back to deep sleep. Changes use the [same thresholds as Zigbee](#zigbee-battery-power-notes), with a 10-minute minimum between change reports.
+- When a report is due, the board starts Thread as an end device. Matter attempts to resume saved subscriptions. The board waits for active subscriptions and a quiet reporting queue before sleeping. Controllers that have never subscribed are ignored. If reporting stalls, the default timeout is 30 seconds. Failed attempts back off from 5 minutes to 1 hour. An unpaired board sleeps for 24 hours after 3 minutes without commissioning.
+- For new subscriptions EnvMon requests a maximum reporting interval of one hour. It wakes early to allow for reconnection. An existing subscription with a shorter interval can cause more frequent radio wakeups.
+- During deep sleep the device cannot answer reads. The SDK has subscription persistence enabled and no Matter ICD server. [Deep sleep resets the working state](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c6/api-reference/system/sleep_modes.html) and [Matter reconnection costs energy](https://github.com/espressif/esp-matter/discussions/1349). The battery build caches the most recent subscriber’s IPv6 address and port in NVS to speed up discovery after wake. Matter still authenticates the controller. An address change or controller restart may interrupt reporting until a new subscription is established. If needed, keep the board awake over USB and reload the Matter connection. Battery life has yet to be measured.
+
+To test, check for a changed reading in Home Assistant after two measurement cycles, then press D2 after another change. Verify that updates continue across multiple sleeps and after a border router restart. If the device stays unavailable, connect USB to a computer and press D2 to allow Home Assistant to subscribe again. The always-on build remains available with the same pairing. See the [power measurement checklist](docs/low-power.md#matter-över-thread-på-batteri).
+
+## Zigbee features
 
 - Zigbee temperature + humidity endpoint
 - Zigbee pressure endpoint
@@ -117,7 +178,7 @@ If the device is factory new and pairing to ZHA, it uses maximum Zigbee TX power
 
 The Zigbee stack normally refuses a parent with a link quality below 32. `MONITOR_ZIGBEE_MIN_JOIN_LQI` (0) removes that limit, because the node can still get its reports through at around -90 dBm. There is little margin at that level, so a mains-powered Zigbee router nearby is still the better solution.
 
-## Home Assistant
+## Zigbee in Home Assistant
 
 This device is intended to join a Home Assistant Zigbee network as a Zigbee end device.
 
@@ -202,7 +263,7 @@ When a computer is connected over USB, the firmware stays awake and skips deep s
 - after pairing, the node can stay awake for `MONITOR_FIRST_JOIN_AWAKE_S` seconds to give ZHA time to finish its initial interview
 - already-paired battery boots use `MONITOR_ZIGBEE_REJOIN_TIMEOUT_MS` before giving up, and the retry interval doubles up to `MONITOR_RETRY_MAX_INTERVAL_S`
 
-## Battery power notes
+## Zigbee battery power notes
 
 Background, design decisions and remaining hardware checks are in [docs/low-power.md](docs/low-power.md) (Swedish).
 
@@ -238,7 +299,7 @@ That is about 620 mAh per year with stable values and 2100 mAh in the worst case
 - Power the BME280 from 3V3. The regulator on 5 V breakout boards adds its own quiescent current.
 - A weak signal makes rejoining slow, which is what costs the most. Place a router nearby or use an external antenna.
 
-## Link metrics reporting
+## Zigbee link metrics reporting
 
 Each diagnostics report publishes:
 

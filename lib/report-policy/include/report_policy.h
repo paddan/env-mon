@@ -1,15 +1,9 @@
 #pragma once
 
-#include <math.h>
+#include "measurement.h"
 #include <stdint.h>
 
 // Decides when the radio is worth starting. Free of hardware dependencies so it can be tested on the host.
-
-struct ClimateSample {
-    float temperatureC;
-    float humidityPct;
-    float pressureHpa;
-};
 
 struct ReportPolicyConfig {
     uint32_t measureIntervalS;

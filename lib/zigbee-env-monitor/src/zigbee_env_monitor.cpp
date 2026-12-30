@@ -36,8 +36,6 @@ constexpr float HUMIDITY_INITIAL_PCT = 50.0f;
 constexpr int16_t PRESSURE_MIN_HPA = 300;
 constexpr int16_t PRESSURE_MAX_HPA = 1100;
 constexpr int16_t PRESSURE_TOLERANCE_HPA = 1;
-constexpr float BATTERY_MIN_V = 3.0f;
-constexpr float BATTERY_MAX_V = 4.2f;
 constexpr uint16_t CUSTOM_TX_POWER_CLUSTER_ID = 0xFC00;
 constexpr uint16_t CUSTOM_TX_POWER_ATTR_ID = 0x0000;
 constexpr float RSSI_MIN_DBM = -127.0f;
@@ -287,19 +285,6 @@ uint8_t deriveLqiFromRssi(int8_t rssiDbm) {
     const int rangeDb = LQI_RSSI_CEILING_DBM - LQI_RSSI_FLOOR_DBM;
     const int offsetDb = rssiDbm - LQI_RSSI_FLOOR_DBM;
     return static_cast<uint8_t>((offsetDb * 255) / rangeDb);
-}
-
-uint8_t batteryPercentFromVoltage(float voltage) {
-    if (!isfinite(voltage)) {
-        return 0;
-    }
-    if (voltage <= BATTERY_MIN_V) {
-        return 0;
-    }
-    if (voltage >= BATTERY_MAX_V) {
-        return 100;
-    }
-    return static_cast<uint8_t>(lroundf(((voltage - BATTERY_MIN_V) * 100.0f) / (BATTERY_MAX_V - BATTERY_MIN_V)));
 }
 
 uint8_t batteryDeciVolts(float voltage) {
