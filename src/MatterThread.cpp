@@ -10,13 +10,16 @@
 #include <esp_openthread.h>
 #include <bootloader_random.h>
 #include <esp_random.h>
+#include <functional>
 #include <hal/usb_serial_jtag_ll.h>
 #include <nvs_flash.h>
+#include <openthread/thread.h>
 #include <platform/ThreadStackManager.h>
 #include <qrcode.h>
 #include <reset_sequence.h>
 #include <setup_payload/OnboardingCodesUtil.h>
 #include <setup_payload/SetupPayload.h>
+#include <thread_scan_retry.h>
 
 #if !CONFIG_ENABLE_MATTER_OVER_THREAD || !CONFIG_ENABLE_CHIPOBLE
 #error "EnvMon needs Matter over Thread with BLE commissioning"
@@ -265,6 +268,38 @@ void updateMeasurements() {
     lastMeasurementMs = millis();
 }
 } // namespace
+
+// Matter allocates zero bytes for an empty list of Thread networks. ESP-IDF
+// returns null for that, so the phone gets a failure and ends the pairing.
+extern "C" void *__real__ZN4chip8Platform11MemoryAllocEj(size_t size);
+extern "C" void *__wrap__ZN4chip8Platform11MemoryAllocEj(size_t size) {
+    return __real__ZN4chip8Platform11MemoryAllocEj(size ? size : 1);
+}
+
+extern "C" decltype(otThreadDiscover) __real_otThreadDiscover;
+extern "C" otError __wrap_otThreadDiscover(otInstance *instance, uint32_t channels, uint16_t panId, bool joiner,
+                                           bool eui64Filter, otHandleActiveScanResult report, void *context) {
+    static struct {
+        std::function<otError()> start;
+        otHandleActiveScanResult report;
+        void *context;
+        ThreadScanRetry retry;
+    } scan;
+    // OpenThread allows a new scan from the callback that ends the previous one.
+    const auto start = [=] {
+        return __real_otThreadDiscover(instance, channels, panId, joiner, eui64Filter, [](otActiveScanResult *network, void *) {
+            if (!scan.retry.repeat(network, [] { return scan.start() == OT_ERROR_NONE; })) {
+                scan.report(network, scan.context);
+            }
+        }, nullptr);
+    };
+    // The caller holds the OpenThread lock, so no result can arrive before this is stored.
+    const otError error = start();
+    if (error == OT_ERROR_NONE) {
+        scan = {start, report, context, {}};
+    }
+    return error;
+}
 
 void setup() {
     // A packet sent during reset can be pending when HWCDC clears its

@@ -2,6 +2,7 @@
 #include <report_policy.h>
 #include <thread_sleep_policy.h>
 #include <reset_sequence.h>
+#include <thread_scan_retry.h>
 #include <tx_power_policy.h>
 #include <unity.h>
 
@@ -449,6 +450,27 @@ void test_reset_rejects_other_causes_and_storage_errors() {
     TEST_ASSERT_FALSE(pairingResetRequested(store, true, finish));
 }
 
+void test_empty_thread_scan_is_repeated_once() {
+    ThreadScanRetry retry;
+    int scans = 0;
+    auto scan = [&] { return ++scans > 0; };
+    TEST_ASSERT_TRUE(retry.repeat(false, scan));
+    TEST_ASSERT_FALSE(retry.repeat(false, scan));
+    TEST_ASSERT_EQUAL(1, scans);
+}
+
+void test_thread_scan_with_a_network_is_not_repeated() {
+    ThreadScanRetry retry;
+    auto scan = [] { TEST_FAIL(); return true; };
+    TEST_ASSERT_FALSE(retry.repeat(true, scan));
+    TEST_ASSERT_FALSE(retry.repeat(false, scan));
+}
+
+void test_thread_scan_is_answered_when_a_repeat_cannot_start() {
+    ThreadScanRetry retry;
+    TEST_ASSERT_FALSE(retry.repeat(false, [] { return false; }));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_reset_requires_three_interrupted_starts);
@@ -482,6 +504,9 @@ int main() {
     RUN_TEST(test_thread_deadline_starts_when_usb_is_unplugged);
     RUN_TEST(test_thread_deadline_survives_millis_wraparound);
     RUN_TEST(test_bme280_datasheet_example);
+    RUN_TEST(test_empty_thread_scan_is_repeated_once);
+    RUN_TEST(test_thread_scan_with_a_network_is_not_repeated);
+    RUN_TEST(test_thread_scan_is_answered_when_a_repeat_cannot_start);
     RUN_TEST(test_bme280_humidity_matches_reference);
     RUN_TEST(test_bme280_calibration_parsing);
     RUN_TEST(test_tx_power_starts_at_maximum);
