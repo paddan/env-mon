@@ -4,7 +4,7 @@ Beräkningarna här gäller Zigbee. Se [Matter över Thread på batteri](#matter
 
 Skrivet 2026-12-27. Mätvärden för Zigbee tillagda 2027-01-01. Ändringarna finns i `main`.
 
-Målet är att enheten ska gå över 1 år på batteri utan laddning. Firmwaren är provkörd på hårdvara och fungerar. Strömmen mättes 2027-01-01: loggningen visade cirka 32 µA i vila, 38 ms per lokal mätning och 0,60 s per rapport med Zigbee. Med dessa värden räcker ett batteri på 1000 mAh i drygt två år vid 24 rapporter per dygn. CurrentRangers områdesväxlingar gör viloströmmen osäker; se [mätrapporten](strommatning-2027-01-01.md).
+Målet är att enheten ska gå över 1 år på batteri utan laddning. Firmwaren är provkörd på hårdvara och fungerar. Strömmen mättes 2027-01-01: loggningen visade cirka 32 µA i vila, 38 ms per lokal mätning och 0,60 s per rapport med Zigbee. Med dessa värden och 3 % självurladdning per månad räcker 1000 mAh användbar kapacitet i knappt 22 månader vid 24 rapporter per dygn. CurrentRangers områdesväxlingar gör viloströmmen osäker; se [mätrapporten](strommatning-2027-01-01.md).
 
 ## Kom igång på en annan dator
 
@@ -77,13 +77,22 @@ Den tidigare uppskattningen på cirka 620 mAh per år med stabila värden byggde
 
 Den gamla firmwaren hamnar på cirka 50 000 mAh per år, om varje cykel antas ta 2 s vid 80 mA och 0,5 s vid 27 mA.
 
-| Användbar kapacitet | 24 rapporter/dygn | 144 rapporter/dygn |
-| ---: | ---: | ---: |
-| 1 000 mAh | 925 dygn | 425 dygn |
-| 1 200 mAh | 1 110 dygn | 510 dygn |
-| 2 000 mAh | 1 850 dygn | 850 dygn |
+Beräknad batteritid, utan och med självurladdning på 3 % per månad:
 
-Självurladdning och outnyttjad kapacitet ingår inte. 1000 mAh räcker enligt modellen över ett år även med 144 rapporter per dygn.
+| Användbar kapacitet | 24 rapporter/dygn, utan | 24 rapporter/dygn, med | 144 rapporter/dygn, utan | 144 rapporter/dygn, med |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 000 mAh | 925 dygn | 655 dygn | 425 dygn | 354 dygn |
+| 1 200 mAh | 1 110 dygn | 747 dygn | 510 dygn | 412 dygn |
+| 2 000 mAh | 1 850 dygn | 1 047 dygn | 850 dygn | 615 dygn |
+
+3 % per månad är ett antagande för LiPo, inte uppmätt. Med 2 % räcker 1000 mAh i 721 respektive 375 dygn, med 5 % i 558 respektive 321 dygn. Vid 24 rapporter per dygn räcker 1000 mAh alltså över ett år i hela spannet. Vid 144 rapporter per dygn blir det strax under ett år med 3 %, så där behövs cirka 1040 mAh. 1200 mAh räcker över ett år i hela spannet. Outnyttjad kapacitet ingår inte.
+
+Självurladdningen antas vara proportionell mot den laddning som är kvar:
+
+```text
+k              = −ln(1 − självurladdning per månad) / 30,44
+Batteritid (d) = ln(1 + k × användbar kapacitet (mAh) / mAh per dygn) / k
+```
 
 **Största osäkerheten är viloströmmen och CurrentRangers områdesväxlingar.** Instrumentet växlade återkommande mellan nA- och µA-området, och medelvärdet innehåller transienter från växlingarna. Även starttopparna vid uppvaknande är osäkra. Verifiera viloström och startförlopp med känd last eller fast mätområde, och samla fler än två rapporter innan batteritiden används för dimensionering.
 
@@ -142,6 +151,8 @@ Mätt 2027-01-01 på USB, från omstart till att Home Assistant har kvitterat al
 | Väntan på sista kvittensen innan kortet somnar | 0,4 s (tidigare 1 s) |
 
 Totalt cirka 6 s, mot 0,60 s uppmätt för Zigbee. Mätningen via BAT gav 203 µAh för en Thread-rapport, motsvarande cirka 1 780 mAh per år vid 24 rapporter per dygn. Motsvarande uppmätta värde för Zigbee är 10,8 µAh, cirka 95 mAh per år för rapporterna vid 24 rapporter per dygn.
+
+Med 1000 mAh användbar kapacitet och 3 % självurladdning per månad räcker Thread i 158 dygn vid 24 rapporter per dygn och 33 dygn vid 144. Zigbee räcker i 655 respektive 354 dygn.
 
 Home Assistant prenumererar på alla attribut, och Matter skickar om dem varje gång prenumerationen återupptas. Att bara skicka mätvärdena är därför den största möjliga besparingen som återstår. Matter-biblioteket startade också wifi i onödan. Det är avstängt, men påverkade inte tiden.
 
