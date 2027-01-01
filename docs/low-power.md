@@ -106,10 +106,24 @@ Batteritid (d) = ln(1 + k × användbar kapacitet (mAh) / mAh per dygn) / k
 
 ## Hårdvara
 
-- Byt spänningsdelaren från 220k/220k till 1M/1M och sätt 100 nF från `D0` till GND. Det sparar cirka 60 mAh per år. Delningsförhållandet är detsamma, så koden behöver inte ändras.
+- Byt spänningsdelaren från 220k/220k till 1M/1M och sätt 100 nF från `D0` till GND. Det sparar cirka 60 mAh per år, se [batteritid med 1M-delare](#batteritid-med-1m-delare). Delningsförhållandet är detsamma, så koden behöver inte ändras.
 - Kontrollera att BME280-kortet saknar strömlysdiod. En sådan drar mer än allt annat tillsammans.
 - Mata BME280 från 3V3, så att en eventuell regulator på kortet inte drar egen ström.
 - Se till att signalen är bra, med en router i närheten eller extern antenn. Andra har sett XIAO ESP32-C6 ta 10–20 s på sig att återansluta.
+
+### Batteritid med 1M-delare
+
+Beräknat, inte uppmätt. Delaren drar cirka 8,4 µA med 220k/220k och 1,9 µA med 1M/1M, räknat på 3,7 V i snitt. Viloströmmen med Zigbee sjunker då från 31,7 till cirka 25 µA. Självurladdningen är 3 % per månad, som i [tabellen ovan](#uppmätt-förbrukning).
+
+| Användbar kapacitet | 24 rapporter/dygn, 220k | 24 rapporter/dygn, 1M | 144 rapporter/dygn, 220k | 144 rapporter/dygn, 1M |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 000 mAh | 655 dygn | cirka 735 dygn | 354 dygn | cirka 375 dygn |
+| 1 200 mAh | 747 dygn | cirka 835 dygn | 412 dygn | cirka 435 dygn |
+| 2 000 mAh | 1 047 dygn | cirka 1 150 dygn | 615 dygn | cirka 650 dygn |
+
+Med Thread gör bytet nästan ingen skillnad: 1000 mAh räcker i cirka 162 i stället för 158 dygn vid 24 rapporter per dygn, och fortfarande i 33 dygn vid 144.
+
+Jämför den rapporterade batterispänningen med en multimeter efter bytet. Läckström i ADC-ingången ger större fel med 1M, omkring 50 mV vid 50 nA. Justera `MONITOR_BATTERY_DIVIDER_RATIO` om det behövs.
 
 ## Kvar att göra
 
