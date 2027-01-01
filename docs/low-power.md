@@ -144,6 +144,30 @@ Kortet ger upp efter 15 s om ingen styrenhet svarar (`MONITOR_THREAD_CONTACT_TIM
 
 Batteribygget skriver ut tiden (`Report timing`) en gång efter varje start på USB.
 
+### ICD med light sleep jämfört med djupsömn
+
+Beräknat 2027-01-01, inte uppmätt. Med ICD (Intermittently Connected Device) ligger kortet kvar i nätet i light sleep och pollar sin parent, i stället för att ansluta på nytt vid varje rapport. Siffrorna är mAh per år för hela kortet.
+
+| Alternativ | 24 rapporter per dygn | 48 rapporter per dygn | 144 rapporter per dygn, värsta fall |
+| --- | --- | --- | --- |
+| Djupsömn i dag, 15 µA | 1 500 | 2 660 | 7 340 |
+| ICD, 43 µA, poll var 5:e sekund | 2 070 | 2 170 | 2 560 |
+| ICD, 43 µA, poll var 30:e sekund | 900 | 1 000 | 1 390 |
+| ICD, 188 µA, poll var 30:e sekund | 2 180 | 2 270 | 2 660 |
+
+Antaganden:
+
+- Viloström: databladet anger 35 µA i light sleep med avstängd periferi och 180 µA med periferin strömsatt. 8 µA är tillagt för resten av kortet, alltså skillnaden mellan Seeeds 15 µA och chippets 7 µA i deep sleep.
+- Djupsömn: 6 s per rapport (uppmätt) vid 80 mA (antaget).
+- ICD: 10 ms per poll och 0,5 s per rapport vid 80 mA. Båda tiderna är uppskattade.
+- Mätningar (118) och spänningsdelare (79) ingår i alla rader.
+
+Med poll var 30:e sekund och 24 rapporter per dygn lönar sig ICD om viloströmmen är lägre än cirka 110 µA. Tar varje poll 30 ms och varje rapport 1 s sjunker gränsen till cirka 46 µA. Vid 144 rapporter per dygn är gränsen cirka 720 respektive 600 µA.
+
+Seeed anger 3,1 mA i light sleep för XIAO ESP32C6. Gäller det även här blir förbrukningen cirka 27 000 mAh per år, och då är ICD uteslutet.
+
+ICD kräver ett eget SDK-bygge med Thread MTD, ICD-server och automatisk light sleep. Poll mer sällan än var 15:e sekund kräver dessutom LIT (Long Idle Time) och en styrenhet som stöder det. Mät därför viloströmmen på kortet först, till exempel med en PPK2 och Espressifs exempel `ot_sleepy_device/light_sleep`. Färre rapporter är en enklare besparing: från 144 till 48 per dygn sparar cirka 4 700 mAh per år med dagens djupsömn.
+
 ### Prov på hårdvara
 
 - [x] Parkoppla med en dator ansluten. Kontrollera att seriemonitorn visar `EnvMon paired, Thread connected`.
