@@ -1,6 +1,6 @@
 # Varför parkopplingen med iPhone misslyckas
 
-Skrivet 2026-12-31. Gäller båda Thread-byggena.
+Skrivet 2026-12-31, uppdaterat 2027-01-01. Gäller båda Thread-byggena.
 
 ## Slutsats
 
@@ -8,7 +8,7 @@ Det fanns ett fel på EnvMons sida, och det är nu rättat i koden. När telefon
 
 Felet förklarar två av gårdagens misslyckade försök. Det fanns kvar i firmwaren och kunde slå till igen när en sökning missade nätet.
 
-**Rättningen är inte provad på ett riktigt kort**, eftersom ingen EnvMon var inkopplad. Det saknas också logg från de senaste misslyckade försöken, så jag vet inte om de berodde på samma fel.
+**Parkopplingen lyckades på första försöket 2027-01-01** med den rättade firmwaren och Multicast to Unicast avstängt i UniFi. Kortet var anslutet till Thread cirka 15 sekunder efter att telefonen fått kontakt. Loggen visar inte om den nya omsökningen behövdes, så det går inte att säga vilken av ändringarna som avgjorde.
 
 ## Vad som händer
 
@@ -35,7 +35,7 @@ Felet finns kvar i [Matters aktuella källkod](https://github.com/project-chip/c
 - **En tom sökning görs om en gång** innan telefonen får svar. Två sökningar tar ungefär 10 sekunder, vilket är den tid EnvMon uppger för telefonen.
 - **En tom lista skickas som en tom lista**, inte som ett fel. Hur iPhone reagerar på en tom lista är inte provat.
 
-Ändringarna finns i `src/MatterThread.cpp`, `platformio.ini` och `lib/report-policy/include/thread_scan_retry.h`, med tester i `test/test_native/test_main.cpp`. Inget är committat.
+Ändringarna finns i `src/MatterThread.cpp`, `platformio.ini` och `lib/report-policy/include/thread_scan_retry.h`, med tester i `test/test_native/test_main.cpp`.
 
 | Kontroll | Resultat |
 |---|---|
@@ -43,7 +43,8 @@ Felet finns kvar i [Matters aktuella källkod](https://github.com/project-chip/c
 | Bygge, vanlig Thread och batteri | Båda klara |
 | Ändringen används i den byggda firmwaren | Bekräftat i båda byggena |
 | Simulering av sökningen med den riktiga koden | 5 av 5 fall rätt |
-| Parkoppling med iPhone | **Inte provad** |
+| Parkoppling med iPhone | Lyckades 2027-01-01, före ändringen som stänger av wifi |
+| Parkoppling med wifi avstängt | **Inte provad** |
 
 ## Gör så här
 
@@ -71,9 +72,9 @@ Låt USB sitta kvar under första försöket. Då sover kortet inte och felen sy
 
 Försöken 10:27–10:33 i går var av den andra typen. Där var Thread anslutet men telefonen svarade inte på IPv6 förrän dess wifi startats om. Det är ett annat fel, och den här ändringen påverkar det inte.
 
-## Annat jag hittade men inte ändrade
+## Annat jag hittade
 
-- **Wifi startas trots att bygget bara använder Thread.** Matter-biblioteket slår på wifi-delen även när Arduino ber om att den ska vara av. Den delar radio med Thread, men [Espressif anger kombinationen som stabil](https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32c6/api-guides/coexist.html) för en Thread-slutenhet. Jag kan inte visa att det stör. Loggen har många omsändningar trots stark signal, så detta är nästa sak att prova om problemen fortsätter.
+- **Wifi startades trots att bygget bara använder Thread.** Det är avstängt sedan 2027-01-01. Varken rapporttiden eller antalet omsändningar ändrades, så wifi var inte orsaken till dem. Ett redan parkopplat kort återansluter som förut, men en ny parkoppling är inte provad.
 - **Kort ur samma serie får samma Matter-kod för urskiljning.** Koden (discriminator) räknas fram ur en del av adressen som är lika på korten. Telefonen kan därför välja fel kort om två är i parkopplingsläge samtidigt. Ha bara ett i taget i det läget. En rättning gör redan utskrivna etiketter ogiltiga.
 - **Batteribygget kan eventuellt somna för tidigt.** Om iPhone själv börjar prenumerera på värden innan Home Assistant har lagts till kan kortet somna mitt i. Jag har inte sett det hända, och det kan inte ske med USB till datorn.
 - **Orsaken till gårdagens stopp i Thread-starten.** Batteribygget sparar att kortet är en slutenhet. Vid nästa start försöker biblioteket göra det till router, misslyckas och hoppar över resten av Thread-starten. Den reservstart som lades till i går hanterar det.

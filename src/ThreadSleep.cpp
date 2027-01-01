@@ -8,7 +8,9 @@
 #include <platform/internal/BLEManager.h>
 #include <algorithm>
 #include <driver/rtc_io.h>
+#include <esp_openthread.h>
 #include <esp_sleep.h>
+#include <openthread/link.h>
 #include <thread_sleep_policy.h>
 
 #if !CHIP_CONFIG_PERSIST_SUBSCRIPTIONS
@@ -21,14 +23,17 @@ using chip::app::InteractionModelEngine;
 using chip::app::ReadHandler;
 constexpr char TAG[] = "thread-sleep";
 constexpr ThreadTimeouts TIMEOUTS = {
-    .settleMs = 1000,
+    // Matter can hold back its last acknowledgement for 200 ms. Without it the controller would resend to a sleeping board.
+    .settleMs = 400,
+    .contactMs = MONITOR_THREAD_CONTACT_TIMEOUT_S * 1000UL,
     .reportMs = MONITOR_THREAD_REPORT_TIMEOUT_S * 1000UL,
     .joinMs = MONITOR_FIRST_JOIN_AWAKE_S * 1000UL,
 };
-static_assert(TIMEOUTS.reportMs > TIMEOUTS.settleMs && MONITOR_REPORT_HEARTBEAT_S > 0);
+static_assert(TIMEOUTS.contactMs > TIMEOUTS.settleMs && TIMEOUTS.reportMs >= TIMEOUTS.contactMs && MONITOR_REPORT_HEARTBEAT_S > 0);
 
 RTC_DATA_ATTR ReportState reports = {};
 RTC_DATA_ATTR uint32_t refreshS = 0;
+RTC_DATA_ATTR uint8_t missedReports[UINT8_MAX + 1] = {}; // by fabric index
 ThreadAwakeState awake = {};
 uint32_t reportedAtMs = 0; // zero until this wakeup has delivered a report
 bool refreshAfterUsb;
@@ -150,7 +155,10 @@ class SubscriptionPolicy : public ReadHandler::ApplicationCallback {
 // An iPhone pairs the board to its own fabric first and Home Assistant joins last, so only the newest fabric counts.
 class NewFabricWatcher : public chip::FabricTable::Delegate {
   public:
-    void OnFabricCommitted(const chip::FabricTable &, chip::FabricIndex index) override { newest = index; }
+    void OnFabricCommitted(const chip::FabricTable &, chip::FabricIndex index) override {
+        newest = index;
+        missedReports[index] = 0;
+    }
 
     // Called with the CHIP lock held.
     bool awaitingSubscription() {
@@ -193,7 +201,8 @@ uint16_t settledInterval() {
     }
     for (const auto &fabric : chip::Server::GetInstance().GetFabricTable()) {
         const auto index = fabric.GetFabricIndex();
-        if (!engine->FabricHasAtLeastOneActiveSubscription(index) && hasSavedSubscription(index)) {
+        if (!engine->FabricHasAtLeastOneActiveSubscription(index) && shouldAwaitController(missedReports[index]) &&
+            hasSavedSubscription(index)) {
             return 0;
         }
     }
@@ -204,6 +213,43 @@ uint16_t settledInterval() {
         shortest = std::min(shortest, maxS);
     }
     return shortest;
+}
+
+// Call once per wakeup. If nobody was reached the network is at fault, not a single controller.
+void recordMissedReports() {
+    esp_matter::lock::ScopedChipStackLock lock(portMAX_DELAY);
+    auto *engine = InteractionModelEngine::GetInstance();
+    const auto &fabrics = chip::Server::GetInstance().GetFabricTable();
+    if (std::none_of(fabrics.begin(), fabrics.end(), [&](const auto &fabric) {
+            return engine->FabricHasAtLeastOneActiveSubscription(fabric.GetFabricIndex());
+        })) {
+        return;
+    }
+    for (const auto &fabric : fabrics) {
+        const auto index = fabric.GetFabricIndex();
+        missedReports[index] = controllerMisses(missedReports[index], engine->FabricHasAtLeastOneActiveSubscription(index));
+    }
+}
+
+// The battery build stays awake on USB, so time the work that a wakeup on battery would do. Printed once per start.
+void logReportTiming(uint32_t now) {
+    static uint32_t attachedMs;
+    static bool printed;
+    if (printed || !Matter.isThreadConnected()) {
+        return;
+    }
+    if (!attachedMs) {
+        attachedMs = now;
+    }
+    esp_matter::lock::ScopedChipStackLock lock(portMAX_DELAY);
+    if (!settledInterval()) {
+        return;
+    }
+    printed = true;
+    const auto *radio = otLinkGetCounters(esp_openthread_get_instance());
+    Serial.printf("Report timing: Thread %lu ms, reports sent %lu ms, %lu frames, %lu retries\n",
+                  static_cast<unsigned long>(attachedMs), static_cast<unsigned long>(now),
+                  static_cast<unsigned long>(radio->mTxTotal), static_cast<unsigned long>(radio->mTxRetry));
 }
 } // namespace
 
@@ -260,6 +306,7 @@ void poll(const ClimateSample &sample, bool buttonPressed) {
     const uint32_t now = millis();
     resumeAfterAttach();
     if (usbActive()) {
+        logReportTiming(now);
         restartThreadDeadline(awake, now);
         refreshAfterUsb = true;
         return;
@@ -274,6 +321,7 @@ void poll(const ClimateSample &sample, bool buttonPressed) {
         status.pairing = !server.GetFailSafeContext().IsFailSafeFullyDisarmed();
         status.commissioning = status.pairing || server.GetCommissioningWindowManager().IsCommissioningWindowOpen();
         status.awaitingSubscription = newFabric.awaitingSubscription();
+        status.contacted = InteractionModelEngine::GetInstance()->GetNumActiveReadHandlers() != 0;
         if (status.paired && !status.commissioning && Matter.isThreadConnected()) {
             interval = settledInterval();
             if (interval && refreshAfterUsb) {
@@ -292,12 +340,14 @@ void poll(const ClimateSample &sample, bool buttonPressed) {
     case ThreadAction::Wait:
         break;
     case ThreadAction::SleepAfterReport:
+        recordMissedReports();
         recordReportSuccess(reports, sample, true);
         reportedAtMs = awake.settledSinceMs;
         refreshS = threadRefreshIntervalS(interval, MONITOR_THREAD_REPORT_TIMEOUT_S, MONITOR_REPORT_HEARTBEAT_S);
         sleepFor(std::min(refreshS, REPORT_POLICY.measureIntervalS));
         break;
     case ThreadAction::RetryLater:
+        recordMissedReports();
         retryLater();
         break;
     case ThreadAction::GiveUpPairing:

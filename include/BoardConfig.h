@@ -118,7 +118,13 @@
 #define MONITOR_THREAD_DEEP_SLEEP 0
 #endif
 
-// Includes Thread attachment, CASE resumption and reporting to the controller.
+// Time from start until a controller has been reached: Thread attachment and CASE resumption. Measured to 2.5 s.
+#ifndef MONITOR_THREAD_CONTACT_TIMEOUT_S
+#define MONITOR_THREAD_CONTACT_TIMEOUT_S 15
+#endif
+
+// Time from start until the reports are delivered, once a controller has been reached. Measured to 5-6 s with a strong
+// signal, but a weak one means many more retransmissions.
 #ifndef MONITOR_THREAD_REPORT_TIMEOUT_S
 #define MONITOR_THREAD_REPORT_TIMEOUT_S 30
 #endif

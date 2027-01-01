@@ -276,6 +276,12 @@ extern "C" void *__wrap__ZN4chip8Platform11MemoryAllocEj(size_t size) {
     return __real__ZN4chip8Platform11MemoryAllocEj(size ? size : 1);
 }
 
+// The SDK is built for both networks and starts Wi-Fi even when Thread is
+// selected. It never connects, but costs power and shares the radio.
+extern "C" CHIP_ERROR __wrap__ZN4chip11DeviceLayer23ConnectivityManagerImpl8InitWiFiEv(void *) {
+    return CHIP_NO_ERROR;
+}
+
 extern "C" decltype(otThreadDiscover) __real_otThreadDiscover;
 extern "C" otError __wrap_otThreadDiscover(otInstance *instance, uint32_t channels, uint16_t panId, bool joiner,
                                            bool eui64Filter, otHandleActiveScanResult report, void *context) {

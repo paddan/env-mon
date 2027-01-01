@@ -27,9 +27,23 @@ inline uint32_t secondsRoundedUp(uint32_t ms) {
     return ms / 1000 + (ms % 1000 != 0);
 }
 
+// A controller that stays silent while another one gets its reports must not keep the radio on at every report. Stop
+// waiting for it after three misses, but give it a full chance every eighth time.
+inline bool shouldAwaitController(uint8_t misses) {
+    return misses < 3 || misses % 8 == 0;
+}
+
+inline uint8_t controllerMisses(uint8_t misses, bool active) {
+    if (active) {
+        return 0;
+    }
+    return misses == UINT8_MAX ? 8 : misses + 1;
+}
+
 struct ThreadTimeouts {
     uint32_t settleMs;
-    uint32_t reportMs;
+    uint32_t contactMs; // to reach a controller
+    uint32_t reportMs;  // to finish the reports once a controller has been reached
     uint32_t joinMs;
 };
 
@@ -37,6 +51,7 @@ struct ThreadStatus {
     bool paired;
     bool commissioning;        // window open or pairing in progress
     bool pairing;              // a controller is pairing right now
+    bool contacted;            // a controller has been reached, so reports are on their way
     bool reportsSettled;       // subscriptions are active and nothing is waiting to be sent
     bool awaitingSubscription; // a newly paired controller has not subscribed yet
     bool buttonPressed;
@@ -87,6 +102,8 @@ inline ThreadAction nextThreadAction(ThreadAwakeState &state, const ThreadStatus
     } else if (nowMs - state.settledSinceMs >= timeouts.settleMs && !status.buttonPressed) {
         return ThreadAction::SleepAfterReport;
     }
-    const uint32_t limitMs = status.awaitingSubscription ? timeouts.joinMs : timeouts.reportMs;
+    const uint32_t limitMs = status.awaitingSubscription ? timeouts.joinMs
+                             : status.contacted          ? timeouts.reportMs
+                                                         : timeouts.contactMs;
     return awakeMs >= limitMs ? ThreadAction::RetryLater : ThreadAction::Wait;
 }

@@ -63,8 +63,8 @@ double referenceHumidity(const Bme280Calibration &c, int32_t adcH, int32_t tFine
     v = v * (1.0 - c.h1 * v / 524288.0);
     return v < 0 ? 0 : v > 100 ? 100 : v;
 }
-constexpr ThreadTimeouts THREAD_TIMEOUTS = {.settleMs = 1000, .reportMs = 30000, .joinMs = 180000};
-constexpr ThreadStatus THREAD_WAITING = {.paired = true};
+constexpr ThreadTimeouts THREAD_TIMEOUTS = {.settleMs = 1000, .contactMs = 15000, .reportMs = 30000, .joinMs = 180000};
+constexpr ThreadStatus THREAD_WAITING = {.paired = true, .contacted = true};
 constexpr ThreadStatus THREAD_AWAITING = {.paired = true, .awaitingSubscription = true};
 constexpr ThreadStatus THREAD_SETTLED = {.paired = true, .reportsSettled = true};
 
@@ -204,6 +204,14 @@ void test_thread_retries_later_when_no_report_gets_through() {
     ThreadAwakeState state = {.paired = true, .awakeSinceMs = 2000};
     assertAction(ThreadAction::Wait, state, THREAD_WAITING, 31999);
     assertAction(ThreadAction::RetryLater, state, THREAD_WAITING, 32000);
+}
+
+void test_thread_gives_up_sooner_when_no_controller_answers() {
+    const ThreadStatus silent = {.paired = true};
+    ThreadAwakeState state = {.paired = true, .awakeSinceMs = 2000};
+    assertAction(ThreadAction::Wait, state, silent, 16999);
+    assertAction(ThreadAction::Wait, state, THREAD_WAITING, 17000);
+    assertAction(ThreadAction::RetryLater, state, silent, 17000);
 }
 
 void test_thread_waits_for_a_held_button_before_sleeping() {
@@ -450,6 +458,18 @@ void test_reset_rejects_other_causes_and_storage_errors() {
     TEST_ASSERT_FALSE(pairingResetRequested(store, true, finish));
 }
 
+void test_thread_silent_controller_is_awaited_less_often() {
+    uint8_t misses = 0;
+    int awaited = 0;
+    for (int report = 0; report < 24; report++) {
+        awaited += shouldAwaitController(misses);
+        misses = controllerMisses(misses, false);
+    }
+    TEST_ASSERT_EQUAL(5, awaited); // the first three, then the ninth and the seventeenth
+    TEST_ASSERT_TRUE(shouldAwaitController(controllerMisses(misses, true)));
+    TEST_ASSERT_FALSE(shouldAwaitController(controllerMisses(UINT8_MAX, false) + 1));
+}
+
 void test_empty_thread_scan_is_repeated_once() {
     ThreadScanRetry retry;
     int scans = 0;
@@ -490,6 +510,7 @@ int main() {
     RUN_TEST(test_short_awake_time_is_counted);
     RUN_TEST(test_thread_sleeps_once_reports_stay_settled);
     RUN_TEST(test_thread_retries_later_when_no_report_gets_through);
+    RUN_TEST(test_thread_gives_up_sooner_when_no_controller_answers);
     RUN_TEST(test_thread_waits_for_a_held_button_before_sleeping);
     RUN_TEST(test_thread_gives_up_pairing_after_the_join_timeout);
     RUN_TEST(test_thread_open_commissioning_window_delays_sleep);
@@ -503,6 +524,7 @@ int main() {
     RUN_TEST(test_thread_closed_window_does_not_keep_an_unpaired_board_awake);
     RUN_TEST(test_thread_deadline_starts_when_usb_is_unplugged);
     RUN_TEST(test_thread_deadline_survives_millis_wraparound);
+    RUN_TEST(test_thread_silent_controller_is_awaited_less_often);
     RUN_TEST(test_bme280_datasheet_example);
     RUN_TEST(test_empty_thread_scan_is_repeated_once);
     RUN_TEST(test_thread_scan_with_a_network_is_not_repeated);

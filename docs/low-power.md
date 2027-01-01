@@ -125,6 +125,25 @@ Vid en timmes avtalat maxintervall och `MONITOR_THREAD_REPORT_TIMEOUT_S=30` för
 
 Den testade XIAO ESP32-C6 återanslöt till Thread efter omstart. Matter-servern återupptog sessionen och Home Assistant registrerade nya värden. Batteribygget sparar den senaste prenumerantens IPv6-adress och port för att påskynda sökningen efter uppvaknande. Matter autentiserar fortfarande styrenheten. Om Home Assistant startar om medan kortet sover kan visningen bli otillgänglig fram till nästa lyckade kontakt.
 
+### Uppmätt tid per rapport
+
+Mätt 2027-01-01 på USB, från omstart till att Home Assistant har kvitterat allt. Signalen var omkring -50 dBm vid en tidigare mätning. Strömmen är inte mätt.
+
+| Steg | Tid |
+| --- | --- |
+| Start och anslutning till Thread | cirka 1,5 s |
+| Prenumerationen återupptas | cirka 1 s |
+| Alla attribut skickas om, cirka 100 ramar | cirka 3 s |
+| Väntan på sista kvittensen innan kortet somnar | 0,4 s (tidigare 1 s) |
+
+Totalt cirka 6 s, mot antagna 1,5 s för Zigbee. Med 80 mA och 24 rapporter per dygn blir det cirka 1 150 mAh per år för Thread-rapporterna, mot 292 för Zigbee.
+
+Home Assistant prenumererar på alla attribut, och Matter skickar om dem varje gång prenumerationen återupptas. Att bara skicka mätvärdena är därför den största möjliga besparingen som återstår. Matter-biblioteket startade också wifi i onödan. Det är avstängt, men påverkade inte tiden.
+
+Kortet ger upp efter 15 s om ingen styrenhet svarar (`MONITOR_THREAD_CONTACT_TIMEOUT_S`) och efter 30 s om en rapport fastnar. En svag signal ger fler omsändningar och längre tid än i tabellen.
+
+Batteribygget skriver ut tiden (`Report timing`) en gång efter varje start på USB.
+
 ### Prov på hårdvara
 
 - [x] Parkoppla med en dator ansluten. Kontrollera att seriemonitorn visar `EnvMon paired, Thread connected`.
