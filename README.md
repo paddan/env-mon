@@ -167,7 +167,7 @@ The `esp32c6_matter_thread_battery` build is experimental. You can pair it on ba
 - On battery, EnvMon measures every 5 minutes. With stable readings it goes straight back to deep sleep. Changes use the [same thresholds as Zigbee](#zigbee-battery-power-notes), with a 10-minute minimum between change reports.
 - When a report is due, the board starts Thread as an end device. Matter attempts to resume saved subscriptions. The board waits for active subscriptions and a quiet reporting queue before sleeping. Controllers that have never subscribed are ignored. A controller that misses three reports in a row while another one gets them is only waited for at every eighth report. The board gives up after 15 seconds if no controller answers, and after 30 seconds if the reports stall. Failed attempts back off from 5 minutes to 1 hour. An unpaired board sleeps for 24 hours after 3 minutes without commissioning. It never sleeps during a pairing attempt, and a failed attempt gives it another 3 minutes.
 - For new subscriptions EnvMon requests a maximum reporting interval of one hour. It wakes early to allow for reconnection. An existing subscription with a shorter interval can cause more frequent radio wakeups.
-- During deep sleep the device cannot answer reads. The SDK has subscription persistence enabled and no Matter ICD server. [Deep sleep resets the working state](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c6/api-reference/system/sleep_modes.html) and [Matter reconnection costs energy](https://github.com/espressif/esp-matter/discussions/1349). The battery build caches the most recent subscriber’s IPv6 address and port in NVS to speed up discovery after wake. Matter still authenticates the controller. An address change or controller restart may interrupt reporting until a new subscription is established. If needed, keep the board awake over USB and reload the Matter connection. Battery life has yet to be measured.
+- During deep sleep the device cannot answer reads. The SDK has subscription persistence enabled and no Matter ICD server. [Deep sleep resets the working state](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c6/api-reference/system/sleep_modes.html) and [Matter reconnection costs energy](https://github.com/espressif/esp-matter/discussions/1349). The battery build caches the most recent subscriber’s IPv6 address and port in NVS to speed up discovery after wake. Matter still authenticates the controller. An address change or controller restart may interrupt reporting until a new subscription is established. If needed, keep the board awake over USB and reload the Matter connection. Full battery life has not yet been tested. The [Matter over Thread and Zigbee power measurements](docs/strommatning-2027-01-01.md) (Swedish) include battery life estimates based on a small number of measured wakeups.
 
 To test, check for a changed reading in Home Assistant after two measurement cycles, then press D2 after another change. Verify that updates continue across multiple sleeps and after a border router restart. If the device stays unavailable, connect USB to a computer and press D2 to allow Home Assistant to subscribe again. The always-on build remains available with the same pairing. See the [power measurement checklist](docs/low-power.md#matter-över-thread-på-batteri).
 
@@ -340,19 +340,18 @@ A report is sent when at least one of these is true:
 
 Changes are sent at most every `MONITOR_REPORT_MIN_INTERVAL_S` (10 min). Battery, RSSI and TX power follow along every `MONITOR_DIAGNOSTICS_INTERVAL_S` (6 h).
 
-### Estimated consumption
+### Measured consumption
 
-Calculated from the ESP32-C6 datasheet (74 mA receive, 27 mA CPU) and Seeed's 15 µA deep sleep figure, **not measured**. Assumes 0.15 s per measurement and 1.5 s at 80 mA per report.
+Measured on 2027-01-01 with CurrentRanger R3 on `esp32c6_zigbee_ed`, with the XIAO USB cable disconnected. The 20-minute capture contained two local measurements and two reports. Local charge is corrected for the startup spike at the current-range switch. See the [measurement report](docs/strommatning-2027-01-01.md#zigbee) (Swedish) for method and uncertainty.
 
-| Item | mAh per year |
-| --- | --- |
-| Deep sleep, 15 µA | 131 |
-| 220k/220k battery divider, 9 µA | 77 |
-| 288 measurements per day | 118 |
-| 24 reports per day (stable values) | 292 |
-| 144 reports per day (worst case) | 1752 |
+| Item | Measured | 24 reports/day | 144 reports/day |
+| --- | ---: | ---: | ---: |
+| Idle, including battery divider | 31.7 µA | 278 mAh/year | 278 mAh/year |
+| Local measurements | 38 ms, 0.23 µAh | 22 mAh/year (264) | 12 mAh/year (144) |
+| Reports | 0.60 s, 10.8 µAh | 95 mAh/year (24) | 568 mAh/year (144) |
+| **Total** | | **about 395 mAh/year** (1.08 mAh/day) | **about 860 mAh/year** (2.35 mAh/day) |
 
-That is about 620 mAh per year with stable values and 2100 mAh in the worst case. Allow for self-discharge and unusable capacity as well. The time per report depends on how fast the node rejoins, so measure it with a power profiler before trusting the numbers.
+Raw integration without removing the startup spike gives 517 and 956 mAh/year. CurrentRanger also toggled between its nA and µA ranges while idle, so the idle figure includes range-switch transients and is preliminary. Allow for self-discharge and unusable capacity as well. Verify the idle current and spikes with a known load or a fixed range, and collect more reports, before relying on the numbers for battery sizing.
 
 ### Hardware
 

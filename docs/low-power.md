@@ -2,9 +2,9 @@
 
 Beräkningarna här gäller Zigbee. Se [Matter över Thread på batteri](#matter-över-thread-på-batteri) för det experimentella Thread-bygget.
 
-Skrivet 2026-12-27. Ändringarna finns i `main`.
+Skrivet 2026-12-27. Mätvärden för Zigbee tillagda 2027-01-01. Ändringarna finns i `main`.
 
-Målet är att enheten ska gå över 1 år på batteri utan laddning. Enligt beräkningen nedan räcker ett batteri på 2000 mAh eller mer. Firmwaren är provkörd på hårdvara och fungerar, men **ingen ström är uppmätt**, så batteritiden är fortfarande en beräkning.
+Målet är att enheten ska gå över 1 år på batteri utan laddning. Firmwaren är provkörd på hårdvara och fungerar. Strömmen mättes 2027-01-01: loggningen visade cirka 32 µA i vila, 38 ms per lokal mätning och 0,60 s per rapport med Zigbee. Med dessa värden räcker ett batteri på 1000 mAh i drygt två år vid 24 rapporter per dygn. CurrentRangers områdesväxlingar gör viloströmmen osäker; se [mätrapporten](strommatning-2027-01-01.md).
 
 ## Kom igång på en annan dator
 
@@ -62,25 +62,30 @@ När enheten är ansluten till en dator via USB sover den inte, utan mäter och 
 
 Alla värden är inställningar i `include/BoardConfig.h` och kan ändras med `build_flags` i `platformio.ini`.
 
-## Beräknad förbrukning
+## Uppmätt förbrukning
 
-Antaganden: 0,15 s vid 27 mA per mätning, 1,5 s vid 80 mA per rapport och 15 µA i deep sleep.
+Mätt 2027-01-01 på batteribygget `esp32c6_zigbee_ed` med XIAO:s USB frånkopplad. CurrentRanger R3 loggade 20 minuter och fångade två lokala mätningar och två rapporter. Laddningen är korrigerad för starttopparna vid områdesbyte; se [mätrapporten](strommatning-2027-01-01.md#zigbee).
 
-| Post | mAh per år |
-| --- | --- |
-| Deep sleep, 15 µA | 131 |
-| Spänningsdelare 220k/220k, cirka 9 µA | 77 |
-| 288 mätningar per dygn | 118 |
-| 24 rapporter per dygn, stabila värden | 292 |
-| 144 rapporter per dygn, värsta fall | 1752 |
-| **Summa, stabila värden** | **cirka 620** |
-| **Summa, värsta fall** | **cirka 2100** |
+| Post | Uppmätt värde | 24 rapporter/dygn | 144 rapporter/dygn |
+| --- | ---: | ---: | ---: |
+| Vila inklusive spänningsdelare | 31,7 µA | 278 mAh/år | 278 mAh/år |
+| Lokala mätningar | 38 ms, 0,23 µAh | 22 mAh/år (264 st) | 12 mAh/år (144 st) |
+| Rapporter | 0,60 s, 10,8 µAh | 95 mAh/år (24 st) | 568 mAh/år (144 st) |
+| **Summa** | | **cirka 395 mAh/år** (1,08 mAh/dygn) | **cirka 860 mAh/år** (2,35 mAh/dygn) |
+
+Den tidigare uppskattningen på cirka 620 mAh per år med stabila värden byggde på 15 µA i deep sleep, 0,15 s vid 27 mA per mätning och 1,5 s vid 80 mA per rapport. Mätningen visar att både lokala mätningar och rapporter är billigare, medan viloströmmen är högre. Med okorrigerad råintegration blir summan i stället 517 respektive 956 mAh per år.
 
 Den gamla firmwaren hamnar på cirka 50 000 mAh per år, om varje cykel antas ta 2 s vid 80 mA och 0,5 s vid 27 mA.
 
-Självurladdning och outnyttjad kapacitet ingår inte. 1000 mAh kan räcka vid stabila värden, men 2000–3000 mAh är säkrare.
+| Användbar kapacitet | 24 rapporter/dygn | 144 rapporter/dygn |
+| ---: | ---: | ---: |
+| 1 000 mAh | 925 dygn | 425 dygn |
+| 1 200 mAh | 1 110 dygn | 510 dygn |
+| 2 000 mAh | 1 850 dygn | 850 dygn |
 
-**Den osäkraste siffran är tiden per rapport.** Den beror på hur snabbt enheten återansluter. Tar det 3 s i stället för 1,5 s fördubblas raderna för rapporter.
+Självurladdning och outnyttjad kapacitet ingår inte. 1000 mAh räcker enligt modellen över ett år även med 144 rapporter per dygn.
+
+**Största osäkerheten är viloströmmen och CurrentRangers områdesväxlingar.** Instrumentet växlade återkommande mellan nA- och µA-området, och medelvärdet innehåller transienter från växlingarna. Även starttopparna vid uppvaknande är osäkra. Verifiera viloström och startförlopp med känd last eller fast mätområde, och samla fler än två rapporter innan batteritiden används för dimensionering.
 
 ## Beslut och varför
 
@@ -105,7 +110,7 @@ Självurladdning och outnyttjad kapacitet ingår inte. 1000 mAh kan räcka vid s
 - [ ] Flasha batteribygget och kontrollera i Home Assistant att värden kommer minst en gång i timmen.
 - [ ] Prova knappen: kort tryck och 3 sekunder.
 - [ ] Stäng av koordinatorn en stund och kontrollera att enheten hittar tillbaka.
-- [ ] Mät strömmen, till exempel med en Nordic PPK2, och uppdatera tabellen ovan.
+- [x] Mät Zigbee enligt [mätningen med Zigbee](strommatning-2027-01-01.md#zigbee) och uppdatera tabellen ovan.
 - [ ] Bestäm batterikapacitet och justera intervallen efter den.
 
 ## Källor
@@ -127,7 +132,7 @@ Den testade XIAO ESP32-C6 återanslöt till Thread efter omstart. Matter-servern
 
 ### Uppmätt tid per rapport
 
-Mätt 2027-01-01 på USB, från omstart till att Home Assistant har kvitterat allt. Signalen var omkring -50 dBm vid en tidigare mätning. Strömmen är inte mätt.
+Mätt 2027-01-01 på USB, från omstart till att Home Assistant har kvitterat allt. Signalen var omkring -50 dBm vid en tidigare mätning. För ström och laddning vid matning via BAT, se [mätrapporten med Zigbee-protokoll](strommatning-2027-01-01.md).
 
 | Steg | Tid |
 | --- | --- |
@@ -136,7 +141,7 @@ Mätt 2027-01-01 på USB, från omstart till att Home Assistant har kvitterat al
 | Alla attribut skickas om, cirka 100 ramar | cirka 3 s |
 | Väntan på sista kvittensen innan kortet somnar | 0,4 s (tidigare 1 s) |
 
-Totalt cirka 6 s, mot antagna 1,5 s för Zigbee. Med 80 mA och 24 rapporter per dygn blir det cirka 1 150 mAh per år för Thread-rapporterna, mot 292 för Zigbee.
+Totalt cirka 6 s, mot 0,60 s uppmätt för Zigbee. Mätningen via BAT gav 203 µAh för en Thread-rapport, motsvarande cirka 1 780 mAh per år vid 24 rapporter per dygn. Motsvarande uppmätta värde för Zigbee är 10,8 µAh, cirka 95 mAh per år för rapporterna vid 24 rapporter per dygn.
 
 Home Assistant prenumererar på alla attribut, och Matter skickar om dem varje gång prenumerationen återupptas. Att bara skicka mätvärdena är därför den största möjliga besparingen som återstår. Matter-biblioteket startade också wifi i onödan. Det är avstängt, men påverkade inte tiden.
 
@@ -148,8 +153,8 @@ Batteribygget skriver ut tiden (`Report timing`) en gång efter varje start på 
 
 - [x] Parkoppla med en dator ansluten. Kontrollera att seriemonitorn visar `EnvMon paired, Thread connected`.
 - [ ] Parkoppla på batteri. Kontrollera att kortet är vaket tills Home Assistant visar mätvärden och att nästa rapport kommer fram.
-- [ ] Koppla från datorn. Mät strömmen under djupsömn, en lokal mätning och en hel rapport med återanslutning.
+- [x] Koppla från datorn. Mät strömmen under djupsömn, en lokal mätning och en hel rapport med återanslutning.
 - [ ] Ändra temperaturen minst 0,3 °C. Kontrollera att värdet i Home Assistant ändras efter två mätcykler och att nästa ändring också kommer fram.
 - [ ] Kontrollera att enheten är tillgänglig efter mer än en timme med stabila värden. Home Assistant kan visa samma ändringstid för oförändrade värden.
 - [ ] Prova kort tryck på D2 och återhämtning efter att gränsroutern varit avstängd.
-- [ ] Beräkna förbrukningen med uppmätt laddning per rapport. Tiderna för Zigbee ovan gäller bara det bygget.
+- [x] Beräkna förbrukningen med uppmätt laddning per rapport. Tiderna för Zigbee ovan gäller bara det bygget.
