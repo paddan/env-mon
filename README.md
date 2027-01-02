@@ -24,9 +24,10 @@ EnvMon reads a BME280 on a Seeed XIAO ESP32-C6. Choose one protocol when you fla
 - `lib/battery-sensor/` battery voltage sampling helper
 - `lib/zigbee-env-monitor/` Zigbee endpoints, join flow, and reporting orchestration
 - `envmon_zigbee.csv` and `matter_thread.csv` partition layouts for the 4 MB XIAO
-- `hardware/coin-cell/` KiCad schematic, PCB layout and parts list for a CR2477-powered nRF54L15 board (Swedish notes). Not ordered or tested yet, and not supported by this firmware
 - `enclosure/` 3D-printable box for the XIAO, BME280 and an EEMB LP603449 LiPo, designed in SolidCraft: `env-mon-box.sc` (parametric design). Export the base and the lid from SolidCraft and print them without supports. The lid snaps on and the BME280 is fastened with an M2 wood screw. The XIAO model inside the `.sc` file comes from [seeed-xiao-esp32c6-cad](https://github.com/saudadez21/seeed-xiao-esp32c6-cad) (CC BY-SA 4.0)
 - `enclosure/*-er14505m.*` variant of the box for a non-rechargeable ER14505M (3.6 V, AA size) in a 1xAA holder with leads (Keystone 2461, 57 x 16.9 x 13.9 mm), 62.9 x 43.1 x 20.6 mm outside. For another holder, change `bat_l`, `bat_w`, `hold_h` and `hold_floor` in `env-mon-box-er14505m.sc`. **Take the battery out before connecting USB**: the XIAO charges whatever is on `BAT`, and this cell must not be charged
+
+The CR2477-powered nRF54L15 board has its own repo, [env-mon-coin](https://github.com/paddan/env-mon-coin).
 
 Builds in this repo are done with PlatformIO (`platformio.ini`). Zigbee uses Arduino 3.3.7 for the `esp_zb_*` API. Matter uses Arduino 4.0.0 for [Thread selection on the root endpoint](https://docs.espressif.com/projects/arduino-esp32/en/latest/libraries/matter/matter.html). Switching builds can take a few minutes while PlatformIO switches SDK packages. Use PlatformIO with Python 3.10-3.14. Homebrew's `platformio` runs on Python 3.15 and fails, so install PlatformIO with `uv`, which must be installed first:
 
