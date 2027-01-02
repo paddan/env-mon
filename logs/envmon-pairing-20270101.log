@@ -1,0 +1,50 @@
+03:03:54 --- port open
+03:03:54 ESP-ROM:esp32c6-20220919
+03:03:54 Build:Sep 19 2022
+03:03:54 rst:0x15 (USB_UART_HPSYS),boot:0x1e (SPI_FAST_FLASH_BOOT)
+03:03:54 Saved PC:0x4080e2de
+03:03:54 SPIWP:0xee
+03:03:54 mode:DIO, clock div:2
+03:03:54 load:0x40875730,len:0x114c
+03:03:54 load:0x4086b910,len:0xcc0
+03:03:54 load:0x4086e610,len:0x3168
+03:03:54 entry 0x4086b910
+03:04:06 EnvMon Matter over Thread - manual pairing code: <redacted>
+03:04:16 EnvMon Matter over Thread - manual pairing code: <redacted>
+03:04:26 EnvMon Matter over Thread - manual pairing code: <redacted>
+03:04:36 EnvMon Matter over Thread - manual pairing code: <redacted>
+03:04:46 EnvMon Matter over Thread - manual pairing code: <redacted>
+03:04:56 EnvMon Matter over Thread - manual pairing code: <redacted>
+03:05:06 EnvMon Matter over Thread - manual pairing code: <redacted>
+03:05:16 EnvMon Matter over Thread - manual pairing code: <redacted>
+03:05:21 > E (87467) chip[DMG]: Fail to retrieve data, roll back and encode status on clusterId: 0x0000_0030, attributeId: 0x0000_000Cerr = 586
+03:05:21 E (87586) chip[DMG]: Read request on unknown cluster - no data version available
+03:05:21 E (87587) chip[DMG]: Fail to retrieve data, roll back and encode status on clusterId: 0x1349_FC00, attributeId: 0x0000_0001err = 5c3
+03:05:26 EnvMon paired, Thread disconnected
+03:05:29 E (95717) chip[DIS]: Failed to advertise operational node: 1c
+03:05:29 E (95724) chip[DIS]: Failed to finalize service update: 1c
+03:05:29 E (95739) chip[DIS]: Failed to advertise operational node: 1c
+03:05:29 E (95746) chip[DIS]: Failed to finalize service update: 1c
+03:05:30 E (95761) chip[DIS]: Failed to advertise operational node: 1c
+03:05:30 E (95771) chip[DIS]: Failed to finalize service update: 1c
+03:05:30 E (95786) chip[DIS]: Failed to advertise operational node: 1c
+03:05:30 E (95793) chip[DIS]: Failed to finalize service update: 1c
+03:05:30 E (96436) chip[DIS]: Failed to advertise operational node: 1c
+03:05:30 E (96443) chip[DIS]: Failed to finalize service update: 1c
+03:05:31 E (97663) chip[DIS]: Failed to advertise operational node: 1c
+03:05:31 E (97670) chip[DIS]: Failed to finalize service update: 1c
+03:05:31 E (97685) chip[DIS]: Failed to advertise operational node: 1c
+03:05:31 E (97693) chip[DIS]: Failed to finalize service update: 1c
+03:05:31 E (97743) chip[DIS]: Failed to advertise operational node: 1c
+03:05:31 E (97751) chip[DIS]: Failed to finalize service update: 1c
+03:05:32 E (97763) chip[SVR]: Operational advertising failed: 1c
+03:05:34 E (100506) chip[SC]: The device does not support GetClock_RealTimeMS() API: 6c.  Falling back to Last Known Good UTC Time
+03:05:36 EnvMon paired, Thread connected
+03:05:37 E (103630) chip[ZCL]: Commissioning window is currently not open
+03:05:37 E (103631) chip[DMG]: Endpoint=0 Cluster=0x0000_003C Command=0x0000_0002 status 0x01 ClusterSpecificCode=4 (no additional context)
+03:05:46 EnvMon paired, Thread connected
+03:05:51 E (116875) chip[SC]: The device does not support GetClock_RealTimeMS() API: 6c.  Falling back to Last Known Good UTC Time
+03:05:56 EnvMon paired, Thread connected
+03:06:06 EnvMon paired, Thread connected
+03:06:16 EnvMon paired, Thread connected
+03:06:26 EnvMon paired, Thread connected

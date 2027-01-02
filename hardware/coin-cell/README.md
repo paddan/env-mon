@@ -25,6 +25,7 @@ BME280 har I²C-adress `0x76`. Testpunkterna TP1–TP4 är VDD, GND, SDA och SCL
 
 ## Beslut och varför
 
+- **nRF54L15 som mikrokontroller.** Den stöder både Zigbee och Thread, och ingen annan krets är tydligt strömsnålare. Se [Val av mikrokontroller](#val-av-mikrokontroller).
 - **Ingen regulator.** Modulen klarar 1,7–3,5 V och BME280 1,71–3,6 V, så cellen kan mata dem direkt.
 - **Ingen spänningsdelare eller lysdiod.** nRF54L15 kan mäta sin egen matningsspänning internt.
 - **Kristallen Y1 är med.** Utan den måste den interna oscillatorn kalibreras minst var 8:e sekund. Y1 är på 9 pF, det högsta som kretsens interna lastkondensatorer klarar.
@@ -34,6 +35,31 @@ BME280 har I²C-adress `0x76`. Testpunkterna TP1–TP4 är VDD, GND, SDA och SCL
 - **CR2477 i stället för CR2032.** Den rymmer ungefär 1000 mAh mot 225 mAh. Köp inte CR2477N, som är en annan variant.
 - **Batteriet sitter på baksidan, långt från antennen.** Metall närmare än 20 mm försämrar räckvidden påtagligt. Avståndet är cirka 30 mm.
 - **C3 på 100 µF tar radions strömpulser**, enligt [TI:s test av CR2032](https://www.ti.com/lit/pdf/swra349).
+
+## Val av mikrokontroller
+
+Kravet är lägsta möjliga strömförbrukning och stöd för både Zigbee och Thread. Jämförelsen gjordes 2027-01-02.
+
+| Krets | Sömn med klocka | RX | TX 0 dBm | Snitt, poll var 30:e s | Snitt, poll var 5:e min |
+| --- | --- | --- | --- | --- | --- |
+| **nRF54L15 (vald)** | 1,5 µA (64 kB RAM) | 3,4 mA | 4,8 mA | 2,4 µA | 1,7 µA |
+| nRF54LM20A | cirka 1,6 µA (64 kB, interpolerat) | 3,3 mA | 5,0 mA | 2,5 µA | 1,8 µA |
+| TI CC2755R10 | 0,9 µA (162 kB) | 6,1 mA | 7,7 mA | 2,4 µA | 1,3 µA |
+| Silabs EFR32MG24 | 1,3 µA (16 kB) | 5,1 mA | 5,0 mA | 2,5 µA | 1,6 µA |
+
+**Snitten är beräknade, inte uppmätta.** De gäller bara kretsen, inte resten av kortet, och antar 5 ms RX och 1 ms TX per poll samt 144 rapporter per dygn med 20 ms RX och 5 ms TX. Tillverkarna mäter under olika villkor. Nordics radiovärden gäller Bluetooth 1 Mbps, eftersom strömtabellerna saknar värden för 802.15.4.
+
+- **nRF54LM20A** drar 4,3 µA i sömn med hela sitt RAM på 512 kB, mot 2,9 µA med 256 kB i nRF54L15. Vid 8 dBm drar den 10,9 mA mot 9,8 mA.
+- **CC2755R10** är snålast i sömn, men vinsten på cirka 0,4 µA vid poll var 5:e minut motiverar inte ett nytt kort och en ny utvecklingsmiljö.
+- **Atmosic ATM34/e** anger lägst radioström, 0,95 mA RX och 2,5 mA TX, men ingen färdig Zigbee-stack hittades.
+
+Ett år på 1000 mAh motsvarar 114 µA i snitt, så alla kretsar i tabellen klarar målet. Det här påverkar förbrukningen mer än kretsvalet:
+
+- **Stäng av oanvänt RAM i firmware.** Sömnströmmen sjunker från 2,9 µA med 256 kB till 1,5 µA med 64 kB. Nordics Zigbee-exempel Light switch använder 42 kB, eller 45 kB med trådlös uppdatering, och stänger av resten med `CONFIG_RAM_POWER_DOWN_LIBRARY`. Behovet med Thread är inte kontrollerat.
+- **Behåll kristallen Y1.** Med den interna oscillatorn stiger sömnströmmen från 2,9 till 3,5 µA med 256 kB RAM.
+- **Mät läckströmmen i C3.** Den kan vara större än skillnaden mellan kretsarna.
+
+Källor: nRF54L15 [sömn](https://docs.nordicsemi.com/r/bundle/ps_nrf54l15/page/chapters/current_consumption/doc/current_consumption.html-unique_1307930676) och [radio](https://docs.nordicsemi.com/r/bundle/ps_nrf54l15/page/chapters/current_consumption/doc/current_consumption.html-unique_1797165862), nRF54LM20A [sömn](https://docs.nordicsemi.com/r/bundle/ps_nrf54lm20a/page/elspec.html-unique_703450561) och [radio](https://docs.nordicsemi.com/r/bundle/ps_nrf54lm20a/page/elspec.html-unique_1331112392), [Nordics Zigbee-tillägg](https://github.com/nrfconnect/ncs-zigbee), [CC2755R10](https://www.ti.com/product/cc2755r10), [EFR32MG24](https://www.silabs.com/wireless/zigbee/efr32mg24-series-2-socs) och [ATM34/e](https://www.mouser.in/new/atmosic/atmosic-technologies-atm34-e-socs).
 
 ## Programmering och strömmätning
 
