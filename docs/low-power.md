@@ -1,185 +1,185 @@
-# Låg strömförbrukning med Zigbee
+# Low power consumption with Zigbee
 
-Beräkningarna här gäller Zigbee. Se [Matter över Thread på batteri](#matter-över-thread-på-batteri) för det experimentella Thread-bygget.
+The calculations here apply to Zigbee. See [Matter over Thread on battery](#matter-over-thread-on-battery) for the experimental Thread build.
 
-Skrivet 2026-12-27. Mätvärden för Zigbee tillagda 2027-01-01. Ändringarna finns i `main`.
+Written 2026-12-27. Measured values for Zigbee added 2027-01-01. The changes are in `main`.
 
-Målet är att enheten ska gå över 1 år på batteri utan laddning. Firmwaren är provkörd på hårdvara och fungerar. Strömmen mättes 2027-01-01: loggningen visade cirka 32 µA i vila, 38 ms per lokal mätning och 0,60 s per rapport med Zigbee. Med dessa värden och 3 % självurladdning per månad räcker 1000 mAh användbar kapacitet i knappt 22 månader vid 24 rapporter per dygn. CurrentRangers områdesväxlingar gör viloströmmen osäker; se [mätrapporten](strommatning-2027-01-01.md).
+The goal is for the device to run for more than 1 year on battery without charging. The firmware has been tested on hardware and works. The current was measured on 2027-01-01: the log showed about 32 µA at rest, 38 ms per local measurement and 0.60 s per report with Zigbee. With these values and 3% self-discharge per month, 1000 mAh of usable capacity lasts just under 22 months at 24 reports per day. CurrentRanger's range switching makes the resting current uncertain; see the [measurement report](power-measurement-2027-01-01.md).
 
-## Kom igång på en annan dator
+## Getting started on another computer
 
 ```sh
 git switch main
 git pull
 
-brew install uv                                # uv behövs för att installera PlatformIO
+brew install uv                                # uv is needed to install PlatformIO
 uv tool install platformio --python 3.13
-brew unlink platformio                         # bara om Homebrews platformio är installerad
-uv tool update-shell                           # lägger ~/.local/bin i PATH, öppna sedan en ny terminal
+brew unlink platformio                         # only if Homebrew's platformio is installed
+uv tool update-shell                           # adds ~/.local/bin to PATH, then open a new terminal
 
-pio test -e native                             # logiktester på datorn
-pio run -e esp32c6_zigbee_ed -t upload         # batteribygge
-pio run -e esp32c6_zigbee_ed_debug -t upload   # loggar och mäter var 30:e sekund (var 10:e med USB), inte för batteridrift
+pio test -e native                             # logic tests on the computer
+pio run -e esp32c6_zigbee_ed -t upload         # battery build
+pio run -e esp32c6_zigbee_ed_debug -t upload   # logs and measures every 30 seconds (every 10 with USB), not for battery use
 ```
 
-PlatformIO måste köra på Python 3.10–3.14. Homebrews `platformio` använde Python 3.15 när detta skrevs och fungerar inte med den låsta plattformen. `uv` måste därför installeras först. `pio system info` visar vilken Python som används.
+PlatformIO must run on Python 3.10–3.14. Homebrew's `platformio` used Python 3.15 when this was written and does not work with the pinned platform. That is why `uv` must be installed first. `pio system info` shows which Python is in use.
 
-## Vad som drog ström
+## What was drawing power
 
-Fynden kommer från genomläsning av projektets kod och av Arduinos Zigbee-bibliotek 3.3.7.
+The findings come from reading the project's code and Arduino's Zigbee library 3.3.7.
 
-| Fynd | Åtgärd |
+| Finding | Fix |
 | --- | --- |
-| Radion startade och anslöt till nätet var 30:e sekund, även när inget hade ändrats | Mätning var 5:e minut med radion av. Radion startar bara när en rapport behövs |
-| `Zigbee.begin()` väntar själv på återanslutning. Den fick 120 s som timeout, så gränsen på 15 s användes aldrig | Timeouten på 8 s skickas till `Zigbee.begin()` |
-| Ett nät som var borta gav nya försök varje cykel | Väntan mellan försöken dubblas, upp till 1 timme |
-| Enheten somnade direkt efter att attributen satts, utan att veta om något skickats | Explicita rapporter. Enheten somnar när koordinatorn har kvitterat, eller efter 1,5 s |
-| TX-effekten skulle höjas vid långsam anslutning, men den koden nåddes aldrig vid återanslutning | Effekten börjar på max, höjs när en rapport inte kvitteras och sänks efter tio kvitterade i rad om signalen är starkare än -75 dBm |
-| Efter USB-anslutning till en dator stannade enheten vaken för alltid, även utan kabel | Den somnar cirka 10 s efter att kabeln dragits ur |
-| Adafruits BME280-bibliotek har över 100 ms fasta väntetider vid varje start | Egen drivrutin med kalibreringen i RTC-minnet. En mätning tar cirka 10 ms |
-| Seriekonsol och 200 ms väntan vid varje väckning | Konsolen startar bara vid strömpåslag och knapptryck |
-| Utan parkoppling sökte enheten nät i 120 s varje cykel | Nytt försök en gång per dygn, eller direkt vid knapptryck |
+| The radio started and joined the network every 30 seconds, even when nothing had changed | Measurement every 5 minutes with the radio off. The radio only starts when a report is needed |
+| `Zigbee.begin()` itself waits for the reconnection. It was given a 120 s timeout, so the 15 s limit was never used | The 8 s timeout is passed to `Zigbee.begin()` |
+| A missing network caused new attempts every cycle | The wait between attempts doubles, up to 1 hour |
+| The device went to sleep right after setting the attributes, without knowing whether anything had been sent | Explicit reports. The device sleeps when the coordinator has acknowledged, or after 1.5 s |
+| TX power was supposed to increase when joining was slow, but that code was never reached on reconnection | Power starts at maximum, is raised when a report is not acknowledged and lowered after ten acknowledged in a row if the signal is stronger than -75 dBm |
+| After a USB connection to a computer the device stayed awake forever, even without the cable | It goes to sleep about 10 s after the cable is unplugged |
+| Adafruit's BME280 library has over 100 ms of fixed delays at every start | Custom driver with the calibration in RTC memory. A measurement takes about 10 ms |
+| Serial console and a 200 ms wait at every wake-up | The console only starts at power-on and on a button press |
+| When not paired, the device searched for a network for 120 s every cycle | A new attempt once per day, or immediately on a button press |
 
-Projektet gick dessutom inte att bygga. `platformio.ini` pekade på pioarduinos flytande `stable`, som numera är Arduino 4.0 där API:et `esp_zb_*` är borttaget. Plattformen är därför låst till 55.03.37 (Arduino 3.3.7).
+The project also failed to build. `platformio.ini` pointed to pioarduino's moving `stable`, which is now Arduino 4.0, where the `esp_zb_*` API has been removed. The platform is therefore pinned to 55.03.37 (Arduino 3.3.7).
 
-## Så fungerar det nu
+## How it works now
 
-1. Timern väcker enheten var 5:e minut. Den läser BME280 med radion av.
-2. Finns inget att rapportera somnar den direkt.
-3. Annars startar Zigbee, rapporten skickas och enheten somnar när den är kvitterad.
+1. The timer wakes the device every 5 minutes. It reads the BME280 with the radio off.
+2. If there is nothing to report, it goes back to sleep immediately.
+3. Otherwise Zigbee starts, the report is sent and the device sleeps once it is acknowledged.
 
-En rapport skickas när något av detta gäller:
+A report is sent when any of the following applies:
 
-- temperaturen har ändrats minst 0,3 °C, luftfuktigheten 2 procentenheter eller lufttrycket 1 hPa, dock högst en rapport var 10:e minut
-- det har gått 1 timme sedan förra rapporten
-- förra försöket misslyckades
+- the temperature has changed by at least 0.3 °C, the humidity by 2 percentage points or the air pressure by 1 hPa, but at most one report every 10 minutes
+- 1 hour has passed since the last report
+- the previous attempt failed
 
-Batteri, RSSI och TX-effekt följer med var 6:e timme.
+Battery, RSSI and TX power are included every 6 hours.
 
-Knappen på `D2` (GPIO2) väcker enheten ur deep sleep. Ett kort tryck skickar en rapport direkt. Håller man den i 3 sekunder glöms nätverket och en ny parkoppling startar.
+The button on `D2` (GPIO2) wakes the device from deep sleep. A short press sends a report immediately. Holding it for 3 seconds forgets the network and starts a new pairing.
 
-När enheten är ansluten till en dator via USB sover den inte, utan mäter och rapporterar var 10:e sekund (`MONITOR_USB_MEASURE_INTERVAL_S`). Anslutningen upptäcks vid strömpåslag, knapptryck eller nästa rapport. En laddare eller powerbank upptäcks inte, eftersom kortet saknar en pinne som känner av USB-spänningen.
+When the device is connected to a computer over USB it does not sleep, but measures and reports every 10 seconds (`MONITOR_USB_MEASURE_INTERVAL_S`). The connection is detected at power-on, on a button press or at the next report. A charger or power bank is not detected, because the board has no pin that senses the USB voltage.
 
-Alla värden är inställningar i `include/BoardConfig.h` och kan ändras med `build_flags` i `platformio.ini`.
+All values are settings in `include/BoardConfig.h` and can be changed with `build_flags` in `platformio.ini`.
 
-## Uppmätt förbrukning
+## Measured consumption
 
-Mätt 2027-01-01 på batteribygget `esp32c6_zigbee_ed` med XIAO:s USB frånkopplad. CurrentRanger R3 loggade 20 minuter och fångade två lokala mätningar och två rapporter. Laddningen är korrigerad för starttopparna vid områdesbyte; se [mätrapporten](strommatning-2027-01-01.md#zigbee).
+Measured on 2027-01-01 on the battery build `esp32c6_zigbee_ed` with the XIAO's USB disconnected. CurrentRanger R3 logged for 20 minutes and captured two local measurements and two reports. The charge is corrected for the startup spikes at range switches; see the [measurement report](power-measurement-2027-01-01.md#zigbee).
 
-| Post | Uppmätt värde | 24 rapporter/dygn | 144 rapporter/dygn |
+| Item | Measured value | 24 reports/day | 144 reports/day |
 | --- | ---: | ---: | ---: |
-| Vila inklusive spänningsdelare | 31,7 µA | 278 mAh/år | 278 mAh/år |
-| Lokala mätningar | 38 ms, 0,23 µAh | 22 mAh/år (264 st) | 12 mAh/år (144 st) |
-| Rapporter | 0,60 s, 10,8 µAh | 95 mAh/år (24 st) | 568 mAh/år (144 st) |
-| **Summa** | | **cirka 395 mAh/år** (1,08 mAh/dygn) | **cirka 860 mAh/år** (2,35 mAh/dygn) |
+| Rest including voltage divider | 31.7 µA | 278 mAh/year | 278 mAh/year |
+| Local measurements | 38 ms, 0.23 µAh | 22 mAh/year (264 per day) | 12 mAh/year (144 per day) |
+| Reports | 0.60 s, 10.8 µAh | 95 mAh/year (24 per day) | 568 mAh/year (144 per day) |
+| **Total** | | **about 395 mAh/year** (1.08 mAh/day) | **about 860 mAh/year** (2.35 mAh/day) |
 
-Den tidigare uppskattningen på cirka 620 mAh per år med stabila värden byggde på 15 µA i deep sleep, 0,15 s vid 27 mA per mätning och 1,5 s vid 80 mA per rapport. Mätningen visar att både lokala mätningar och rapporter är billigare, medan viloströmmen är högre. Med okorrigerad råintegration blir summan i stället 517 respektive 956 mAh per år.
+The earlier estimate of about 620 mAh per year with stable values was based on 15 µA in deep sleep, 0.15 s at 27 mA per measurement and 1.5 s at 80 mA per report. The measurement shows that both local measurements and reports are cheaper, while the resting current is higher. With uncorrected raw integration the totals are instead 517 and 956 mAh per year respectively.
 
-Den gamla firmwaren hamnar på cirka 50 000 mAh per år, om varje cykel antas ta 2 s vid 80 mA och 0,5 s vid 27 mA.
+The old firmware ends up at about 50,000 mAh per year, assuming each cycle takes 2 s at 80 mA and 0.5 s at 27 mA.
 
-Beräknad batteritid, utan och med självurladdning på 3 % per månad:
+Calculated battery life, without and with self-discharge of 3% per month:
 
-| Användbar kapacitet | 24 rapporter/dygn, utan | 24 rapporter/dygn, med | 144 rapporter/dygn, utan | 144 rapporter/dygn, med |
+| Usable capacity | 24 reports/day, without | 24 reports/day, with | 144 reports/day, without | 144 reports/day, with |
 | ---: | ---: | ---: | ---: | ---: |
-| 1 000 mAh | 925 dygn | 655 dygn | 425 dygn | 354 dygn |
-| 1 200 mAh | 1 110 dygn | 747 dygn | 510 dygn | 412 dygn |
-| 2 000 mAh | 1 850 dygn | 1 047 dygn | 850 dygn | 615 dygn |
+| 1,000 mAh | 925 days | 655 days | 425 days | 354 days |
+| 1,200 mAh | 1,110 days | 747 days | 510 days | 412 days |
+| 2,000 mAh | 1,850 days | 1,047 days | 850 days | 615 days |
 
-3 % per månad är ett antagande för LiPo, inte uppmätt. Med 2 % räcker 1000 mAh i 721 respektive 375 dygn, med 5 % i 558 respektive 321 dygn. Vid 24 rapporter per dygn räcker 1000 mAh alltså över ett år i hela spannet. Vid 144 rapporter per dygn blir det strax under ett år med 3 %, så där behövs cirka 1040 mAh. 1200 mAh räcker över ett år i hela spannet. Outnyttjad kapacitet ingår inte.
+3% per month is an assumption for LiPo, not a measurement. At 2%, 1000 mAh lasts 721 and 375 days respectively; at 5%, 558 and 321 days. At 24 reports per day, 1000 mAh therefore lasts more than a year across the whole range. At 144 reports per day it is just under a year at 3%, so about 1040 mAh is needed there. 1200 mAh lasts more than a year across the whole range. Unused capacity is not included.
 
-Självurladdningen antas vara proportionell mot den laddning som är kvar:
+Self-discharge is assumed to be proportional to the remaining charge:
 
 ```text
-k              = −ln(1 − självurladdning per månad) / 30,44
-Batteritid (d) = ln(1 + k × användbar kapacitet (mAh) / mAh per dygn) / k
+k                = −ln(1 − self-discharge per month) / 30.44
+Battery life (d) = ln(1 + k × usable capacity (mAh) / mAh per day) / k
 ```
 
-**Största osäkerheten är viloströmmen och CurrentRangers områdesväxlingar.** Instrumentet växlade återkommande mellan nA- och µA-området, och medelvärdet innehåller transienter från växlingarna. Även starttopparna vid uppvaknande är osäkra. Verifiera viloström och startförlopp med känd last eller fast mätområde, och samla fler än två rapporter innan batteritiden används för dimensionering.
+**The greatest uncertainty is the resting current and CurrentRanger's range switching.** The instrument repeatedly switched between the nA and µA ranges, and the mean includes transients from the switches. The startup spikes at wake-up are also uncertain. Verify the resting current and startup sequence with a known load or a fixed range, and collect more than two reports before using the battery life for sizing.
 
-## Beslut och varför
+## Decisions and reasons
 
-- **Deep sleep i stället för light sleep.** Det förkompilerade Arduino-SDK:t har `CONFIG_PM_ENABLE` avstängt, så stacken kan inte ligga kvar på nätet i automatisk light sleep. Det skulle kräva ett eget SDK-bygge.
-- **Lägsta TX-effekt är 8 dBm, inte 0.** Sändning tar några millisekunder per rapport. En förlorad ram kan kosta en sekunds mottagning vid 74 mA, vilket är betydligt dyrare.
-- **Stackens gräns för länkkvalitet är borttagen** (`MONITOR_ZIGBEE_MIN_JOIN_LQI` = 0, normalt 32). Uppmätt 2026-12-28 på nedervåningen: koordinatorn hördes på cirka -93 dBm med LQI runt 10, och enheten försökte aldrig ansluta. Utan gränsen anslöt den på 2,7 s och 7 av 8 rapporter kvitterades. Marginalen är liten, så en router i närheten behövs fortfarande.
-- **`rx_on_when_idle` är oförändrat**, precis som i Espressifs eget exempel för deep sleep. Att stänga av det kan spara mer, men kan också fördröja kvittenserna och måste provas på hårdvara.
-- **Plattformen är låst till 3.3.7**, versionen som var aktuell när koden senast ändrades. En flytt till 4.x kräver att Zigbee-koden skrivs om.
+- **Deep sleep instead of light sleep.** The precompiled Arduino SDK has `CONFIG_PM_ENABLE` turned off, so the stack cannot stay on the network in automatic light sleep. That would require a custom SDK build.
+- **The lowest TX power is 8 dBm, not 0.** Transmitting takes a few milliseconds per report. A lost frame can cost a second of receiving at 74 mA, which is considerably more expensive.
+- **The stack's link quality limit is removed** (`MONITOR_ZIGBEE_MIN_JOIN_LQI` = 0, normally 32). Measured on 2026-12-28 on the lower floor: the coordinator was heard at about -93 dBm with an LQI around 10, and the device never tried to join. Without the limit it joined in 2.7 s and 7 of 8 reports were acknowledged. The margin is small, so a nearby router is still needed.
+- **`rx_on_when_idle` is unchanged**, just as in Espressif's own deep sleep example. Turning it off may save more, but may also delay the acknowledgements and must be tested on hardware.
+- **The platform is pinned to 3.3.7**, the version that was current when the code was last changed. Moving to 4.x requires rewriting the Zigbee code.
 
-## Hårdvara
+## Hardware
 
-- Byt spänningsdelaren från 220k/220k till 1M/1M och sätt 100 nF från `D0` till GND. Det sparar cirka 60 mAh per år, se [batteritid med 1M-delare](#batteritid-med-1m-delare). Delningsförhållandet är detsamma, så koden behöver inte ändras.
-- Kontrollera att BME280-kortet saknar strömlysdiod. En sådan drar mer än allt annat tillsammans.
-- Mata BME280 från 3V3, så att en eventuell regulator på kortet inte drar egen ström.
-- Se till att signalen är bra, med en router i närheten eller extern antenn. Andra har sett XIAO ESP32-C6 ta 10–20 s på sig att återansluta.
+- Change the voltage divider from 220k/220k to 1M/1M and place 100 nF from `D0` to GND. This saves about 60 mAh per year, see [battery life with a 1M divider](#battery-life-with-a-1m-divider). The divider ratio is the same, so the code does not need to change.
+- Check that the BME280 board has no power LED. One would draw more than everything else combined.
+- Power the BME280 from 3V3, so that any regulator on the board does not draw current of its own.
+- Make sure the signal is good, with a nearby router or an external antenna. Others have seen the XIAO ESP32-C6 take 10–20 s to reconnect.
 
-### Batteritid med 1M-delare
+### Battery life with a 1M divider
 
-Beräknat, inte uppmätt. Delaren drar cirka 8,4 µA med 220k/220k och 1,9 µA med 1M/1M, räknat på 3,7 V i snitt. Viloströmmen med Zigbee sjunker då från 31,7 till cirka 25 µA. Självurladdningen är 3 % per månad, som i [tabellen ovan](#uppmätt-förbrukning).
+Calculated, not measured. The divider draws about 8.4 µA with 220k/220k and 1.9 µA with 1M/1M, based on an average of 3.7 V. The resting current with Zigbee then drops from 31.7 to about 25 µA. Self-discharge is 3% per month, as in the [table above](#measured-consumption).
 
-| Användbar kapacitet | 24 rapporter/dygn, 220k | 24 rapporter/dygn, 1M | 144 rapporter/dygn, 220k | 144 rapporter/dygn, 1M |
+| Usable capacity | 24 reports/day, 220k | 24 reports/day, 1M | 144 reports/day, 220k | 144 reports/day, 1M |
 | ---: | ---: | ---: | ---: | ---: |
-| 1 000 mAh | 655 dygn | cirka 735 dygn | 354 dygn | cirka 375 dygn |
-| 1 200 mAh | 747 dygn | cirka 835 dygn | 412 dygn | cirka 435 dygn |
-| 2 000 mAh | 1 047 dygn | cirka 1 150 dygn | 615 dygn | cirka 650 dygn |
+| 1,000 mAh | 655 days | about 735 days | 354 days | about 375 days |
+| 1,200 mAh | 747 days | about 835 days | 412 days | about 435 days |
+| 2,000 mAh | 1,047 days | about 1,150 days | 615 days | about 650 days |
 
-Med Thread gör bytet nästan ingen skillnad: 1000 mAh räcker i cirka 162 i stället för 158 dygn vid 24 rapporter per dygn, och fortfarande i 33 dygn vid 144.
+With Thread the change makes almost no difference: 1000 mAh lasts about 162 days instead of 158 at 24 reports per day, and still 33 days at 144.
 
-Jämför den rapporterade batterispänningen med en multimeter efter bytet. Läckström i ADC-ingången ger större fel med 1M, omkring 50 mV vid 50 nA. Justera `MONITOR_BATTERY_DIVIDER_RATIO` om det behövs.
+Compare the reported battery voltage with a multimeter after the change. Leakage current in the ADC input causes a larger error with 1M, around 50 mV at 50 nA. Adjust `MONITOR_BATTERY_DIVIDER_RATIO` if necessary.
 
-## Kvar att göra
+## Remaining work
 
-- [ ] Flasha debugbygget och kontrollera att BME280-värdena stämmer.
-- [ ] Kontrollera i loggen att rapporterna kvitteras: `Report confirmed=0x7/0x7`. Ett lägre första värde betyder att något kluster saknar bindning, och då väntar enheten 1,5 s i onödan varje gång.
-- [ ] Notera tiden på samma loggrad och hur lång tid återanslutningen tar.
-- [ ] Flasha batteribygget och kontrollera i Home Assistant att värden kommer minst en gång i timmen.
-- [ ] Prova knappen: kort tryck och 3 sekunder.
-- [ ] Stäng av koordinatorn en stund och kontrollera att enheten hittar tillbaka.
-- [x] Mät Zigbee enligt [mätningen med Zigbee](strommatning-2027-01-01.md#zigbee) och uppdatera tabellen ovan.
-- [ ] Bestäm batterikapacitet och justera intervallen efter den.
+- [ ] Flash the debug build and check that the BME280 values are correct.
+- [ ] Check in the log that the reports are acknowledged: `Report confirmed=0x7/0x7`. A lower first value means that a cluster has no binding, and the device then waits 1.5 s unnecessarily every time.
+- [ ] Note the time on the same log line and how long the reconnection takes.
+- [ ] Flash the battery build and check in Home Assistant that values arrive at least once an hour.
+- [ ] Test the button: short press and 3 seconds.
+- [ ] Turn off the coordinator for a while and check that the device finds its way back.
+- [x] Measure Zigbee as described in the [Zigbee measurement](power-measurement-2027-01-01.md#zigbee) and update the table above.
+- [ ] Decide on the battery capacity and adjust the intervals accordingly.
 
-## Källor
+## Sources
 
-- [ESP32-C6-datablad](https://documentation.espressif.com/esp32-c6_datasheet_en.pdf): 802.15.4 drar 74 mA vid mottagning, 119 mA vid sändning på 0 dBm och 305 mA på 20 dBm. CPU vid 160 MHz drar 27 mA.
-- [Seeed XIAO ESP32C6](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started): 15 µA i deep sleep för hela kortet.
-- [Långsam återanslutning efter deep sleep](https://github.com/espressif/arduino-esp32/discussions/11328), diskussion hos arduino-esp32.
+- [ESP32-C6 datasheet](https://documentation.espressif.com/esp32-c6_datasheet_en.pdf): 802.15.4 draws 74 mA when receiving, 119 mA when transmitting at 0 dBm and 305 mA at 20 dBm. The CPU at 160 MHz draws 27 mA.
+- [Seeed XIAO ESP32C6](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started): 15 µA in deep sleep for the whole board.
+- [Slow reconnection after deep sleep](https://github.com/espressif/arduino-esp32/discussions/11328), discussion at arduino-esp32.
 
 
-## Matter över Thread på batteri
+## Matter over Thread on battery
 
-Bygg och parkoppla `esp32c6_matter_thread_battery` enligt [README](../README.md#thread-on-battery). Kortet går i djupsömn när det saknar USB-anslutning till en dator. `esp32c6_matter_thread` är fortfarande avsett för kontinuerlig matning.
+Build and pair `esp32c6_matter_thread_battery` as described in the [README](../README.md#thread-on-battery). The board enters deep sleep when it has no USB connection to a computer. `esp32c6_matter_thread` is still intended for continuous power.
 
-Den förbyggda Arduino-kärnan har `CONFIG_ENABLE_PERSIST_SUBSCRIPTIONS` aktiverad. Automatisk lättsömn och Matter ICD är avstängda. Vid rapportering måste därför kortet ansluta till Thread och Matter återuppta en prenumeration efter omstart. En tom rapportkö visar att stacken är klar med sitt arbete. Kontrollera även att Home Assistant verkligen fått nya mätvärden.
+The prebuilt Arduino core has `CONFIG_ENABLE_PERSIST_SUBSCRIPTIONS` enabled. Automatic light sleep and Matter ICD are turned off. To report, the board must therefore join Thread and Matter must resume a subscription after a restart. An empty report queue shows that the stack has finished its work. Also check that Home Assistant has actually received new readings.
 
-Vid en timmes avtalat maxintervall och `MONITOR_THREAD_REPORT_TIMEOUT_S=30` försöker kortet återansluta senast 3 529 sekunder efter förra rapporten, vaken tid inräknad. Marginalen är 71 sekunder: 35 för återanslutningen och 1 % av intervallet för RC-oscillatorn som mäter sömntiden. Ett kortare avtalat intervall kan ge tätare väckningar även när värdena är stabila.
+With a negotiated maximum interval of one hour and `MONITOR_THREAD_REPORT_TIMEOUT_S=30`, the board tries to reconnect no later than 3,529 seconds after the last report, including time awake. The margin is 71 seconds: 35 for the reconnection and 1% of the interval for the RC oscillator that times the sleep. A shorter negotiated interval can cause more frequent wake-ups even when the values are stable.
 
-Den testade XIAO ESP32-C6 återanslöt till Thread efter omstart. Matter-servern återupptog sessionen och Home Assistant registrerade nya värden. Batteribygget sparar den senaste prenumerantens IPv6-adress och port för att påskynda sökningen efter uppvaknande. Matter autentiserar fortfarande styrenheten. Om Home Assistant startar om medan kortet sover kan visningen bli otillgänglig fram till nästa lyckade kontakt.
+The tested XIAO ESP32-C6 rejoined Thread after a restart. The Matter server resumed the session and Home Assistant recorded new values. The battery build stores the latest subscriber's IPv6 address and port to speed up discovery after wake-up. Matter still authenticates the controller. If Home Assistant restarts while the board is asleep, the device may be shown as unavailable until the next successful contact.
 
-### Uppmätt tid per rapport
+### Measured time per report
 
-Mätt 2027-01-01 på USB, från omstart till att Home Assistant har kvitterat allt. Signalen var omkring -50 dBm vid en tidigare mätning. För ström och laddning vid matning via BAT, se [mätrapporten med Zigbee-protokoll](strommatning-2027-01-01.md).
+Measured on 2027-01-01 on USB, from restart until Home Assistant had acknowledged everything. The signal was around -50 dBm in an earlier measurement. For current and charge when powered through BAT, see the [measurement report with the Zigbee log](power-measurement-2027-01-01.md).
 
-| Steg | Tid |
+| Step | Time |
 | --- | --- |
-| Start och anslutning till Thread | cirka 1,5 s |
-| Prenumerationen återupptas | cirka 1 s |
-| Alla attribut skickas om, cirka 100 ramar | cirka 3 s |
-| Väntan på sista kvittensen innan kortet somnar | 0,4 s (tidigare 1 s) |
+| Start and join Thread | about 1.5 s |
+| The subscription is resumed | about 1 s |
+| All attributes are resent, about 100 frames | about 3 s |
+| Wait for the last acknowledgement before the board sleeps | 0.4 s (previously 1 s) |
 
-Totalt cirka 6 s, mot 0,60 s uppmätt för Zigbee. Mätningen via BAT gav 203 µAh för en Thread-rapport, motsvarande cirka 1 780 mAh per år vid 24 rapporter per dygn. Motsvarande uppmätta värde för Zigbee är 10,8 µAh, cirka 95 mAh per år för rapporterna vid 24 rapporter per dygn.
+About 6 s in total, compared with 0.60 s measured for Zigbee. The measurement through BAT gave 203 µAh for one Thread report, equivalent to about 1,780 mAh per year at 24 reports per day. The corresponding measured value for Zigbee is 10.8 µAh, about 95 mAh per year for the reports at 24 reports per day.
 
-Med 1000 mAh användbar kapacitet och 3 % självurladdning per månad räcker Thread i 158 dygn vid 24 rapporter per dygn och 33 dygn vid 144. Zigbee räcker i 655 respektive 354 dygn.
+With 1000 mAh of usable capacity and 3% self-discharge per month, Thread lasts 158 days at 24 reports per day and 33 days at 144. Zigbee lasts 655 and 354 days respectively.
 
-Home Assistant prenumererar på alla attribut, och Matter skickar om dem varje gång prenumerationen återupptas. Att bara skicka mätvärdena är därför den största möjliga besparingen som återstår. Matter-biblioteket startade också wifi i onödan. Det är avstängt, men påverkade inte tiden.
+Home Assistant subscribes to all attributes, and Matter resends them every time the subscription is resumed. Sending only the readings is therefore the largest possible saving that remains. The Matter library also started Wi-Fi unnecessarily. It is now turned off, but that did not affect the time.
 
-Kortet ger upp efter 15 s om ingen styrenhet svarar (`MONITOR_THREAD_CONTACT_TIMEOUT_S`) och efter 30 s om en rapport fastnar. En svag signal ger fler omsändningar och längre tid än i tabellen.
+The board gives up after 15 s if no controller responds (`MONITOR_THREAD_CONTACT_TIMEOUT_S`) and after 30 s if a report gets stuck. A weak signal causes more retransmissions and longer times than in the table.
 
-Batteribygget skriver ut tiden (`Report timing`) en gång efter varje start på USB.
+The battery build prints the time (`Report timing`) once after each start on USB.
 
-### Prov på hårdvara
+### Hardware tests
 
-- [x] Parkoppla med en dator ansluten. Kontrollera att seriemonitorn visar `EnvMon paired, Thread connected`.
-- [ ] Parkoppla på batteri. Kontrollera att kortet är vaket tills Home Assistant visar mätvärden och att nästa rapport kommer fram.
-- [x] Koppla från datorn. Mät strömmen under djupsömn, en lokal mätning och en hel rapport med återanslutning.
-- [ ] Ändra temperaturen minst 0,3 °C. Kontrollera att värdet i Home Assistant ändras efter två mätcykler och att nästa ändring också kommer fram.
-- [ ] Kontrollera att enheten är tillgänglig efter mer än en timme med stabila värden. Home Assistant kan visa samma ändringstid för oförändrade värden.
-- [ ] Prova kort tryck på D2 och återhämtning efter att gränsroutern varit avstängd.
-- [x] Beräkna förbrukningen med uppmätt laddning per rapport. Tiderna för Zigbee ovan gäller bara det bygget.
+- [x] Pair with a computer connected. Check that the serial monitor shows `EnvMon paired, Thread connected`.
+- [ ] Pair on battery. Check that the board stays awake until Home Assistant shows readings and that the next report arrives.
+- [x] Disconnect the computer. Measure the current during deep sleep, a local measurement and a full report with reconnection.
+- [ ] Change the temperature by at least 0.3 °C. Check that the value in Home Assistant changes after two measurement cycles and that the next change also arrives.
+- [ ] Check that the device is available after more than an hour with stable values. Home Assistant may show the same change time for unchanged values.
+- [ ] Test a short press on D2 and recovery after the border router has been turned off.
+- [x] Calculate the consumption with the measured charge per report. The Zigbee times above apply only to that build.

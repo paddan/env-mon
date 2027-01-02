@@ -24,8 +24,8 @@ EnvMon reads a BME280 on a Seeed XIAO ESP32-C6. Choose one protocol when you fla
 - `lib/battery-sensor/` battery voltage sampling helper
 - `lib/zigbee-env-monitor/` Zigbee endpoints, join flow, and reporting orchestration
 - `envmon_zigbee.csv` and `matter_thread.csv` partition layouts for the 4 MB XIAO
-- `enclosure/` 3D-printable box for the XIAO, BME280 and an EEMB LP603449 LiPo, designed in SolidCraft: `env-mon-box.sc` (parametric design). Export the base and the lid from SolidCraft and print them without supports. The lid snaps on and the BME280 is fastened with an M2 wood screw. The XIAO model inside the `.sc` file comes from [seeed-xiao-esp32c6-cad](https://github.com/saudadez21/seeed-xiao-esp32c6-cad) (CC BY-SA 4.0)
-- `enclosure/*-er14505m.*` variant of the box for a non-rechargeable ER14505M (3.6 V, AA size) in a 1xAA holder with leads (Keystone 2461, 57 x 16.9 x 13.9 mm), 62.9 x 43.1 x 20.6 mm outside. For another holder, change `bat_l`, `bat_w`, `hold_h` and `hold_floor` in `env-mon-box-er14505m.sc`. **Take the battery out before connecting USB**: the XIAO charges whatever is on `BAT`, and this cell must not be charged
+- `enclosure/` 3D-printable box for the XIAO, BME280 and an EEMB LP603449 LiPo, designed in SolidCraft: `env-mon-box.sc` (parametric design). Print `env-mon-box-base.step` and `env-mon-box-lid.step` without supports. The lid is stored in its assembled position, so turn it upside down in the slicer. Export both files again after changing the design. The lid snaps on and the BME280 is fastened with an M2 wood screw. The XIAO model inside the `.sc` file comes from [seeed-xiao-esp32c6-cad](https://github.com/saudadez21/seeed-xiao-esp32c6-cad) (CC BY-SA 4.0)
+- `enclosure/*-er14505m*` variant of the box for a non-rechargeable ER14505M (3.6 V, AA size) in a 1xAA holder with leads (Keystone 2461, 57 x 16.9 x 13.9 mm), 62.9 x 43.1 x 20.6 mm outside. For another holder, change `bat_l`, `bat_w`, `hold_h` and `hold_floor` in `env-mon-box-er14505m.sc`. **Take the battery out before connecting USB**: the XIAO charges whatever is on `BAT`, and this cell must not be charged
 
 The CR2477-powered nRF54L15 board has its own repo, [env-mon-coin](https://github.com/paddan/env-mon-coin).
 
@@ -168,9 +168,9 @@ The `esp32c6_matter_thread_battery` build is experimental. You can pair it on ba
 - On battery, EnvMon measures every 5 minutes. With stable readings it goes straight back to deep sleep. Changes use the [same thresholds as Zigbee](#zigbee-battery-power-notes), with a 10-minute minimum between change reports.
 - When a report is due, the board starts Thread as an end device. Matter attempts to resume saved subscriptions. The board waits for active subscriptions and a quiet reporting queue before sleeping. Controllers that have never subscribed are ignored. A controller that misses three reports in a row while another one gets them is only waited for at every eighth report. The board gives up after 15 seconds if no controller answers, and after 30 seconds if the reports stall. Failed attempts back off from 5 minutes to 1 hour. An unpaired board sleeps for 24 hours after 3 minutes without commissioning. It never sleeps during a pairing attempt, and a failed attempt gives it another 3 minutes.
 - For new subscriptions EnvMon requests a maximum reporting interval of one hour. It wakes early to allow for reconnection. An existing subscription with a shorter interval can cause more frequent radio wakeups.
-- During deep sleep the device cannot answer reads. The SDK has subscription persistence enabled and no Matter ICD server. [Deep sleep resets the working state](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c6/api-reference/system/sleep_modes.html) and [Matter reconnection costs energy](https://github.com/espressif/esp-matter/discussions/1349). The battery build caches the most recent subscriber’s IPv6 address and port in NVS to speed up discovery after wake. Matter still authenticates the controller. An address change or controller restart may interrupt reporting until a new subscription is established. If needed, keep the board awake over USB and reload the Matter connection. Full battery life has not yet been tested. The [Matter over Thread and Zigbee power measurements](docs/strommatning-2027-01-01.md) (Swedish) include battery life estimates based on a small number of measured wakeups.
+- During deep sleep the device cannot answer reads. The SDK has subscription persistence enabled and no Matter ICD server. [Deep sleep resets the working state](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c6/api-reference/system/sleep_modes.html) and [Matter reconnection costs energy](https://github.com/espressif/esp-matter/discussions/1349). The battery build caches the most recent subscriber’s IPv6 address and port in NVS to speed up discovery after wake. Matter still authenticates the controller. An address change or controller restart may interrupt reporting until a new subscription is established. If needed, keep the board awake over USB and reload the Matter connection. Full battery life has not yet been tested. The [Matter over Thread and Zigbee power measurements](docs/power-measurement-2027-01-01.md) include battery life estimates based on a small number of measured wakeups.
 
-To test, check for a changed reading in Home Assistant after two measurement cycles, then press D2 after another change. Verify that updates continue across multiple sleeps and after a border router restart. If the device stays unavailable, connect USB to a computer and press D2 to allow Home Assistant to subscribe again. The always-on build remains available with the same pairing. See the [power measurement checklist](docs/low-power.md#matter-över-thread-på-batteri).
+To test, check for a changed reading in Home Assistant after two measurement cycles, then press D2 after another change. Verify that updates continue across multiple sleeps and after a border router restart. If the device stays unavailable, connect USB to a computer and press D2 to allow Home Assistant to subscribe again. The always-on build remains available with the same pairing. See the [power measurement checklist](docs/low-power.md#matter-over-thread-on-battery).
 
 ## Zigbee features
 
@@ -328,7 +328,7 @@ When a computer is connected over USB, the firmware stays awake and skips deep s
 
 ## Zigbee battery power notes
 
-Background, design decisions and remaining hardware checks are in [docs/low-power.md](docs/low-power.md) (Swedish).
+Background, design decisions and remaining hardware checks are in [docs/low-power.md](docs/low-power.md).
 
 A report is sent when at least one of these is true:
 
@@ -343,7 +343,7 @@ Changes are sent at most every `MONITOR_REPORT_MIN_INTERVAL_S` (10 min). Battery
 
 ### Measured consumption
 
-Measured on 2027-01-01 with CurrentRanger R3 on `esp32c6_zigbee_ed`, with the XIAO USB cable disconnected. The 20-minute capture contained two local measurements and two reports. Local charge is corrected for the startup spike at the current-range switch. See the [measurement report](docs/strommatning-2027-01-01.md#zigbee) (Swedish) for method and uncertainty.
+Measured on 2027-01-01 with CurrentRanger R3 on `esp32c6_zigbee_ed`, with the XIAO USB cable disconnected. The 20-minute capture contained two local measurements and two reports. Local charge is corrected for the startup spike at the current-range switch. See the [measurement report](docs/power-measurement-2027-01-01.md#zigbee) for method and uncertainty.
 
 | Item | Measured | 24 reports/day | 144 reports/day |
 | --- | ---: | ---: | ---: |
